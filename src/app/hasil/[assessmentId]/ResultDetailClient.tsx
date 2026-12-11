@@ -178,7 +178,8 @@ export function ResultDetailClient({
   }, [careerProfile, skillGapData, careerSlug, resultId]);
 
   useEffect(() => {
-    fetchInsight();
+    const timeout = window.setTimeout(() => { void fetchInsight(); }, 0);
+    return () => window.clearTimeout(timeout);
   }, [fetchInsight]);
 
   const hasTraitScores = useMemo(() => {
@@ -202,7 +203,7 @@ export function ResultDetailClient({
       localStorage.setItem('gapless:active_role_slug', roleSlug);
       localStorage.setItem('gapless:selected_career', JSON.stringify(career));
       localStorage.setItem('gapless:current_assessment_id', resultId);
-    } catch (e) {}
+    } catch {}
 
     router.push(`/assessment?quizType=sudah_tahu_minat&role=${encodeURIComponent(roleSlug)}&assessmentId=${encodeURIComponent(resultId)}`);
   };
@@ -478,11 +479,7 @@ export function ResultDetailClient({
           isPurchased={isPurchased}
           freeSummary={freeSummary}
           careerName={careerProfile.title}
-          careerSlug={careerSlug}
           assessmentId={resultId}
-          onPurchaseSuccess={() => {
-            fetchInsight();
-          }}
           roadmapHref={`/roadmap?assessmentId=${resultId}`}
         />
       </div>

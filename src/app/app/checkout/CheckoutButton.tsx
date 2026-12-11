@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { LockKeyhole } from 'lucide-react';
 
-export function CheckoutButton() {
+export function CheckoutButton({ assessmentId }: { assessmentId: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -12,7 +12,11 @@ export function CheckoutButton() {
     setPending(true);
     setError(null);
     try {
-      const response = await fetch('/api/checkout', { method: 'POST' });
+      const response = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ assessmentId }),
+      });
       const body: unknown = await response.json();
       if (!response.ok) {
         const message = typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string'

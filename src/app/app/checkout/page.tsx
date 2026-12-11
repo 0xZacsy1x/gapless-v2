@@ -1,52 +1,65 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { ArrowLeft, Check, LockKeyhole } from 'lucide-react';
-import { desc, eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
 import { auth } from '@/auth';
 import { db } from '@/db';
 import { assessmentResults } from '@/db/schema';
-import { hasActivePro } from '@/lib/payment_service';
+import { findCareerProfile } from '@/data/gaplessData';
+import { hasGapReport } from '@/lib/payment_service';
 import { CheckoutButton } from './CheckoutButton';
 
 export const metadata: Metadata = {
-  title: 'Upgrade ke Pro | Gapless',
+  title: 'Checkout Laporan Skill Gap | Gapless',
   robots: { index: false, follow: false },
 };
 
 const benefits = [
-  'Roadmap belajar lengkap dalam 4 fase',
-  'Skor gap skill dan prioritas perbaikan',
-  'Katalog kegiatan lengkap dengan filter',
-  'Misi soft skill bulanan dengan umpan balik',
-  'Skill Passport dengan profil publik dan badge terverifikasi',
+  'Analisis kesenjangan hard skill dan soft skill',
+  'Evaluasi 8 soft skill dari asesmen SJT',
+  'Prioritas kemampuan yang perlu dikembangkan',
+  'Rencana belajar personal 30/60/90 hari',
+  'Laporan lengkap 11 halaman yang dapat diunduh sebagai PDF',
 ];
 
-export default async function CheckoutPage() {
+export default async function CheckoutPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ assessmentId?: string }>;
+}) {
+  const assessmentId = z.uuid().safeParse((await searchParams).assessmentId);
+  if (!assessmentId.success) notFound();
+
   const session = await auth();
   if (!session?.user?.id) {
-    redirect('/login?callbackUrl=%2Fapp%2Fcheckout');
+    const returnUrl = `/app/checkout?assessmentId=${assessmentId.data}`;
+    redirect(`/login?callbackUrl=${encodeURIComponent(returnUrl)}`);
   }
 
-  const userId = session.user.id;
-  if (await hasActivePro(userId)) {
-    redirect('/app/dashboard');
+  const assessment = await db.query.assessmentResults.findFirst({
+    where: and(
+      eq(assessmentResults.id, assessmentId.data),
+      eq(assessmentResults.userId, session.user.id)
+    ),
+  });
+  if (!assessment) notFound();
+
+  const careerProfile = findCareerProfile(assessment.careerSlug || assessment.selectedCareer || '');
+  const careerTitle = assessment.selectedCareer || careerProfile?.title;
+  if (!careerTitle) redirect(`/hasil/${assessmentId.data}`);
+  const careerSlug = assessment.careerSlug || careerProfile?.id || careerTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+  if (await hasGapReport(session.user.id, careerSlug)) {
+    redirect(`/report/${assessmentId.data}`);
   }
-
-  const [latestResult] = await db
-    .select({ id: assessmentResults.id })
-    .from(assessmentResults)
-    .where(eq(assessmentResults.userId, userId))
-    .orderBy(desc(assessmentResults.createdAt))
-    .limit(1);
-
-  const backHref = latestResult ? `/hasil/${latestResult.id}` : '/results';
 
   return (
     <main className="min-h-screen bg-surface-page px-4 py-8 text-ink sm:py-14">
       <div className="mx-auto w-full max-w-[480px]">
         <Link
-          href={backHref}
+          href={`/hasil/${assessmentId.data}`}
           className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-ink-body underline-offset-4 hover:text-ink focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
         >
           <ArrowLeft aria-hidden="true" size={16} />
@@ -55,14 +68,14 @@ export default async function CheckoutPage() {
 
         <section className="mt-7 border border-border-hair bg-surface-panel p-6 sm:p-8">
           <div className="inline-flex items-center border border-border bg-surface-muted px-2.5 py-1 font-mono text-[11px] font-semibold tracking-[0.12em] text-ink-strong">
-            GAPLESS PRO
+            LAPORAN SKILL GAP
           </div>
 
           <h1 className="mt-5 font-showcase text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-            Upgrade ke Pro
+            Buka laporan Skill Gap
           </h1>
           <p className="mt-2 text-sm leading-6 text-ink-body">
-            Akses penuh ke semua fitur premium Gapless
+            Analisis lengkap untuk karier {careerTitle} berdasarkan hasil asesmenmu.
           </p>
 
           <div className="mt-8 border-y border-border-hair py-6">
@@ -73,11 +86,11 @@ export default async function CheckoutPage() {
               <strong className="font-showcase-mono text-4xl font-semibold tracking-tight tabular-nums text-brand-primary sm:text-5xl">
                 Rp9.900
               </strong>
-              <span className="text-sm text-ink-muted">/bulan</span>
+              <span className="text-sm text-ink-muted">sekali bayar per karier</span>
             </div>
           </div>
 
-          <h2 className="mt-7 text-sm font-semibold text-ink">Yang kamu dapatkan</h2>
+          <h2 className="mt-7 text-sm font-semibold text-ink">Isi laporan</h2>
           <ul className="mt-4 space-y-4">
             {benefits.map((benefit) => (
               <li key={benefit} className="flex items-start gap-3 text-sm leading-6 text-ink-body">
@@ -88,7 +101,7 @@ export default async function CheckoutPage() {
           </ul>
 
           <div className="mt-8">
-            <CheckoutButton />
+            <CheckoutButton assessmentId={assessmentId.data} />
             <p className="mt-3 text-center text-xs leading-5 text-ink-muted">
               Checkout belum tersedia. Tidak ada tagihan yang akan dibuat.
             </p>
