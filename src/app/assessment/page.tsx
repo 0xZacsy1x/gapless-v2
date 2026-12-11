@@ -1,11 +1,6 @@
 import type { Metadata } from 'next';
-import { auth } from '@/auth';
-import { redirect } from 'next/navigation';
 import { AssessmentPageClient } from './AssessmentPageClient';
 import { Suspense } from 'react';
-import { getRemainingAttempts } from '@/lib/assessmentLimit';
-import Link from 'next/link';
-import { Lock } from 'lucide-react';
 
 export const metadata: Metadata = {
   title: 'Mulai Tes Karier Gratis — Gapless',
@@ -16,59 +11,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function AssessmentPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ quizType?: string; role?: string }>;
-}) {
-  const session = await auth();
-  const params = await searchParams;
-  const quizType = params?.quizType === 'sudah_tahu_minat' ? 'sudah_tahu_minat' : 'belum_tahu_minat';
-
-  if (!session?.user?.id) {
-    const callbackPath = params?.quizType
-      ? `/assessment?quizType=${params.quizType}${params?.role ? `&role=${encodeURIComponent(params.role)}` : ''}`
-      : '/assessment';
-    redirect(`/api/auth/signin?callbackUrl=${encodeURIComponent(callbackPath)}`);
-  }
-
-  const userTier = (session.user as any).tier || 'FREE';
-  const { isAllowed, remaining, limit } = await getRemainingAttempts(
-    session.user.id,
-    quizType,
-    userTier
-  );
-
-  if (!isAllowed) {
-    return (
-      <div className="min-h-screen bg-space flex items-center justify-center p-4">
-        <div className="bg-white rounded-3xl p-8 max-w-md w-full text-center shadow-2xl border border-slate-100">
-          <div className="w-16 h-16 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-6">
-            <Lock size={32} />
-          </div>
-          <h2 className="text-2xl font-black text-slate-900 mb-2">Batas Percobaan Tercapai</h2>
-          <p className="text-slate-600 mb-6 text-sm">
-            Kamu telah menggunakan kuota {limit} kali asesmen untuk jalur ini. Kamu dapat terus melanjutkan belajar di Roadmap Belajar dan mengakses hasil asesmenmu kapan saja.
-          </p>
-          <div className="flex flex-col gap-3">
-            <Link 
-              href="/roadmap"
-              className="w-full py-3 px-6 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-colors shadow-md"
-            >
-              Buka Roadmap Belajar
-            </Link>
-            <Link 
-              href="/results"
-              className="w-full py-3 px-6 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition-colors"
-            >
-              Lihat Hasil Asesmen
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
+export default function AssessmentPage() {
   return (
     <Suspense fallback={<div>Memuat...</div>}>
       <AssessmentPageClient />

@@ -4,7 +4,6 @@ import {
   createContext,
   useContext,
   useState,
-  useEffect,
   useCallback,
   useMemo,
   useRef,
@@ -574,49 +573,16 @@ export function GaplessProvider({ children }: { children: ReactNode }) {
       quizType,
     };
 
-    if (session?.user) {
-      try {
-        const res = await fetch('/api/assessment/sync', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.result?.id && !currentAssessmentId) {
-            setCurrentAssessmentId(data.result.id);
-          }
-          return data.result?.id || currentAssessmentId;
-        } else {
-          const errorData = await res.json().catch(() => ({}));
-          throw new Error(errorData.error || 'Failed to sync result');
-        }
-      } catch (err) {
-        console.error('Failed to sync result', err);
-        throw err;
-      }
-    } else {
-      localStorage.setItem('gapless_pending_result', JSON.stringify(payload));
-    }
-    return currentAssessmentId || undefined;
-  }, [answers, traitScores, dominantTrait, selectedCareer, skillRatings, session, currentAssessmentId, quizType]);
-
-  useEffect(() => {
-    if (session?.user) {
-      const pending = localStorage.getItem('gapless_pending_result');
-      if (pending) {
-        fetch('/api/assessment/sync', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: pending
-        }).then(res => {
-          if (res.ok) {
-            localStorage.removeItem('gapless_pending_result');
-          }
-        }).catch(err => console.error(err));
-      }
-    }
-  }, [session]);
+    const res = await fetch('/api/assessment/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Gagal menyimpan hasil asesmen');
+    if (data.result?.id && !currentAssessmentId) setCurrentAssessmentId(data.result.id);
+    return data.result?.id || currentAssessmentId || undefined;
+  }, [answers, traitScores, dominantTrait, selectedCareer, skillRatings, currentAssessmentId, quizType]);
 
   // ── Context value ──
 

@@ -9,6 +9,9 @@ import {
   boolean,
   uniqueIndex,
   date,
+  varchar,
+  index,
+  check,
 } from "drizzle-orm/pg-core";
 import { relations, eq } from "drizzle-orm";
 import type { AdapterAccount } from "@auth/core/adapters";
@@ -128,6 +131,7 @@ export const assessmentResults = pgTable("assessment_results", {
     .primaryKey()
     .$defaultFn(() => crypto.randomUUID()),
   userId: text("user_id").references(() => users.id, { onDelete: "cascade" }), // Nullable for guest
+  anonymousSessionId: varchar("anonymous_session_id", { length: 36 }),
   quizType: text("quiz_type").default("belum_tahu_minat").notNull(),
   isActive: boolean("is_active").default(true).notNull(),
   careerSlug: text("career_slug"),
@@ -141,6 +145,8 @@ export const assessmentResults = pgTable("assessment_results", {
   activeQuizUnique: uniqueIndex("active_quiz_unique")
     .on(t.userId, t.quizType)
     .where(sql`${t.isActive} = true`),
+  anonymousSessionIdx: index("assessment_results_anonymous_session_idx").on(t.anonymousSessionId),
+  ownerCheck: check("assessment_results_exactly_one_owner", sql`(${t.userId} IS NOT NULL) <> (${t.anonymousSessionId} IS NOT NULL)`),
 }));
 
 export const roadmapProgress = pgTable("roadmap_progress", {

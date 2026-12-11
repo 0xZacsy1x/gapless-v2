@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { Brain, ChevronRight, ChevronLeft, BarChart3, Loader2, RotateCcw } from 'lucide-react';
@@ -26,9 +27,10 @@ function shuffleArray<T>(arr: T[]): T[] {
 }
 
 export function AssessmentFlow() {
-  const { answers, setAnswers, setAnswer, setView, quizType, syncResultNow } =
+  const { answers, setAnswers, setAnswer, quizType, syncResultNow } =
     useGaplessContext();
   const { session } = useAuthGuard();
+  const router = useRouter();
   
   const [currentIdx, setCurrentIdx] = useState(0);
   const [started, setStarted] = useState(false);
@@ -181,11 +183,12 @@ export function AssessmentFlow() {
     setIsSyncing(true);
     setSyncError(null);
     try {
-      await syncResultNow();
+      const assessmentId = await syncResultNow();
+      if (!assessmentId) throw new Error('Gagal mendapatkan ID asesmen');
       clearAssessmentDraft(quizType || 'belum_tahu_minat', session?.user?.id);
-      setView('results');
+      router.push(`/results/${assessmentId}`);
     } catch (e) {
-      console.warn('Background sync failed, continuing to results view', e);
+      console.warn('Failed to save assessment result', e);
       setSyncError('Gagal menyimpan hasil asesmen. Silakan coba klik Lihat Hasil lagi.');
     } finally {
       setIsSyncing(false);
@@ -215,7 +218,7 @@ export function AssessmentFlow() {
             jalur karir yang paling cocok untukmu.
           </p>
           <p className="text-gray-400 text-sm mb-8">
-            100% client-side &middot; Tidak ada data yang keluar dari browsermu &middot; ~3 menit
+            Sekitar 3 menit
           </p>
           <button
             onClick={async () => {
@@ -238,8 +241,11 @@ export function AssessmentFlow() {
             className="btn-primary flex items-center gap-2 mx-auto text-base disabled:opacity-70 cursor-pointer shadow-md hover:shadow-lg"
           >
             <Brain size={18} />
-            {isCheckingActive ? 'Memuat...' : 'Mulai Assesmen'}
+            {isCheckingActive ? 'Memuat...' : 'Mulai Asesmen'}
           </button>
+          <p className="mt-3 text-sm text-gray-500">
+            Jawabanmu akan disimpan sementara. Buat akun untuk menyimpan hasil permanen.
+          </p>
         </div>
 
         {/* Retake Modal */}

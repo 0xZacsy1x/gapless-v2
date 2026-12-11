@@ -3,8 +3,10 @@ import Google from "next-auth/providers/google"
 import { DrizzleAdapter } from "@auth/drizzle-adapter"
 // Pastikan path './db' mengarah ke konfigurasi koneksi Drizzle lu yang bener
 import { db } from "./db"
-import { users } from "./db/schema"
-import { eq } from "drizzle-orm"
+import { assessmentResults } from "./db/schema"
+import { transactionDb } from "./db/transaction"
+import { and, eq, inArray } from "drizzle-orm"
+import { clearAnonymousSessionId, readAnonymousSessionId } from "./lib/anonymous-session"
 
 import { hasActivePro } from "./lib/payment_service"
 import { isUserAdmin } from "./lib/admin"
@@ -40,6 +42,35 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
                 }
             }
             return session;
+        },
+    },
+    events: {
+        async signIn({ user }) {
+            const anonymousSessionId = await readAnonymousSessionId();
+            if (!anonymousSessionId || !user.id) return;
+
+            await transactionDb.transaction(async (tx) => {
+                const anonymousRows = await tx.select({ quizType: assessmentResults.quizType })
+                    .from(assessmentResults)
+                    .where(and(
+                        eq(assessmentResults.anonymousSessionId, anonymousSessionId),
+                        eq(assessmentResults.isActive, true)
+                    ));
+                const quizTypes = [...new Set(anonymousRows.map((row) => row.quizType))];
+                if (quizTypes.length > 0) {
+                    await tx.update(assessmentResults)
+                        .set({ isActive: false })
+                        .where(and(
+                            eq(assessmentResults.userId, user.id!),
+                            inArray(assessmentResults.quizType, quizTypes),
+                            eq(assessmentResults.isActive, true)
+                        ));
+                }
+                await tx.update(assessmentResults)
+                    .set({ userId: user.id, anonymousSessionId: null })
+                    .where(eq(assessmentResults.anonymousSessionId, anonymousSessionId));
+            });
+            await clearAnonymousSessionId();
         },
     },
     session: {

@@ -3,20 +3,26 @@ import { auth } from '@/auth';
 import { db } from '@/db';
 import { assessmentResults } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
+import { z } from 'zod';
+import { readAnonymousSessionId } from '@/lib/anonymous-session';
 
 export async function GET(req: Request) {
   try {
     const session = await auth();
-    if (!session?.user?.id) {
+    const anonymousSessionId = session?.user?.id ? null : await readAnonymousSessionId();
+    if (!session?.user?.id && !anonymousSessionId) {
       return NextResponse.json({ hasActive: false });
     }
 
     const { searchParams } = new URL(req.url);
-    const quizType = searchParams.get('quizType') || 'belum_tahu_minat';
+    const parsedQuizType = z.enum(['belum_tahu_minat', 'sudah_tahu_minat']).safeParse(searchParams.get('quizType'));
+    const quizType = parsedQuizType.success ? parsedQuizType.data : 'belum_tahu_minat';
 
     const activeResult = await db.query.assessmentResults.findFirst({
       where: and(
-        eq(assessmentResults.userId, session.user.id),
+        session?.user?.id
+          ? eq(assessmentResults.userId, session.user.id)
+          : eq(assessmentResults.anonymousSessionId, anonymousSessionId!),
         eq(assessmentResults.quizType, quizType),
         eq(assessmentResults.isActive, true)
       ),
