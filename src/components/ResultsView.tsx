@@ -5,6 +5,8 @@ import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { TrendingUp, ArrowRight, ArrowLeft, Brain, AlertCircle, Zap } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { TRAIT_META } from '@/data/gaplessData';
 import { useGaplessContext } from '@/contexts/CareerContext';
 import { Navbar } from '@/components/Navbar';
@@ -41,14 +43,21 @@ export function ResultsView() {
     isLoadingAi,
     aiError,
     fetchAiInsight,
+    currentAssessmentId,
   } = useGaplessContext();
+  const { data: session, status } = useSession();
+  const router = useRouter();
 
   const resultsRef = useRef<HTMLDivElement>(null);
 
   // Trigger AI analysis on mount
   useEffect(() => {
-    fetchAiInsight();
-  }, [fetchAiInsight]);
+    if (status === 'unauthenticated' && currentAssessmentId) {
+      router.replace(`/results/${currentAssessmentId}`);
+    } else if (status === 'authenticated') {
+      fetchAiInsight();
+    }
+  }, [currentAssessmentId, fetchAiInsight, router, status]);
 
   useGSAP(() => {
     if (!resultsRef.current) return;
@@ -64,7 +73,7 @@ export function ResultsView() {
     );
   }, { scope: resultsRef });
 
-  if (!dominantTrait) return null;
+  if (!dominantTrait || !session?.user?.id) return null;
 
   const meta = TRAIT_META[dominantTrait as keyof typeof TRAIT_META];
 

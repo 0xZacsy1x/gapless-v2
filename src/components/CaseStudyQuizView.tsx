@@ -417,7 +417,7 @@ export function CaseStudyQuizView() {
       } catch (e) {}
 
       if (assessmentId) {
-        router.push(`/hasil/${assessmentId}`);
+        router.push(`/results/${assessmentId}`);
       } else {
         setIsSyncing(false);
         setView('roadmap');

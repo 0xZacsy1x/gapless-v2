@@ -132,7 +132,7 @@ export function SkillGapView() {
           const assessmentId = await syncResultNow();
           if (assessmentId) {
             clearAssessmentDraft(draftQuizType, session?.user?.id);
-            router.push(`/hasil/${assessmentId}`);
+            router.push(`/results/${assessmentId}`);
           } else {
             throw new Error('Gagal mendapatkan ID Asesmen');
           }

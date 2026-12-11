@@ -15,6 +15,13 @@
       "when": 1791038590593,
       "tag": "0001_daily_ink",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796985904258,
+      "tag": "0002_sour_blonde_phantom",
+      "breakpoints": true
     }
   ]
 }

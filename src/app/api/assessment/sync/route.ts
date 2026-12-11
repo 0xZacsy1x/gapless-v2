@@ -1,36 +1,49 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
-import { db } from '@/db';
+import { transactionDb } from '@/db/transaction';
 import { assessmentResults, roadmapProgress } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
-import { computeTraitScores, getDominantTrait, CAREER_PROFILES } from '@/data/gaplessData';
+import { computeTraitScores, getDominantTrait, CAREER_PROFILES, ASSESSMENT_QUESTIONS } from '@/data/gaplessData';
 import { z } from 'zod';
-import { getRemainingAttempts } from '@/lib/assessmentLimit';
+import { getOrCreateAnonymousSessionId } from '@/lib/anonymous-session';
+import { allowAnonymousAssessment, getAssessmentClientIp } from '@/lib/assessment-rate-limit';
 
+const TraitSchema = z.enum(['The Thinker', 'The Creator', 'The Connector', 'The Builder']);
 const RequestSchema = z.object({
-  assessmentId: z.string().nullable().optional(),
-  rawAnswers: z.record(z.string().or(z.number()), z.number()),
-  selectedCareer: z.string().nullable().optional(),
-  skillRatings: z.record(z.string(), z.number()).nullable().optional(),
+  assessmentId: z.uuid().nullish(),
+  rawAnswers: z.record(z.string(), z.number().int().min(0).max(10)),
+  traitScores: z.record(z.string(), z.number().finite()).optional(),
+  selectedCareer: z.string().max(200).nullable().optional(),
+  skillRatings: z.record(z.string(), z.number().int().min(0).max(3)).nullable().optional(),
   quizType: z.enum(['belum_tahu_minat', 'sudah_tahu_minat']).optional(),
-  dominantTrait: z.enum(['The Thinker', 'The Creator', 'The Connector', 'The Builder']).optional(),
+  dominantTrait: TraitSchema.nullable().optional(),
+}).strict().superRefine((input, context) => {
+  if ((input.quizType || 'belum_tahu_minat') !== 'belum_tahu_minat') return;
+  for (const question of ASSESSMENT_QUESTIONS) {
+    const answer = input.rawAnswers[String(question.id)];
+    if (answer === undefined || answer >= question.options.length) {
+      context.addIssue({
+        code: 'custom',
+        path: ['rawAnswers', String(question.id)],
+        message: 'Jawaban asesmen belum lengkap atau tidak valid',
+      });
+    }
+  }
 });
+
+class MissingResultError extends Error {}
 
 export async function POST(req: Request) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-    const userId = session.user.id;
-
-    const rawBody = await req.json();
+    const rawBody = await req.json().catch(() => null);
     const validationResult = RequestSchema.safeParse(rawBody);
-    
     if (!validationResult.success) {
       return NextResponse.json({ error: 'Bad Request', details: validationResult.error.format() }, { status: 400 });
     }
 
+    const session = await auth();
+    const userId = session?.user?.id || null;
+    const anonymousSessionId = userId ? null : await getOrCreateAnonymousSessionId();
     const { assessmentId, rawAnswers, selectedCareer, skillRatings } = validationResult.data;
     const quizType = validationResult.data.quizType || 'belum_tahu_minat';
     let finalDominantTrait = validationResult.data.dominantTrait;
@@ -46,106 +59,93 @@ export async function POST(req: Request) {
     }
 
     if (quizType === 'belum_tahu_minat') {
-      // Recompute trait scores on server to ensure validity and security
+      // Preserve the existing server-side scoring calculation.
       const serverTraitScores = computeTraitScores(rawAnswers);
       const serverDominantTrait = getDominantTrait(serverTraitScores);
-
       if (!serverDominantTrait) {
         return NextResponse.json({ error: 'Failed to compute dominant trait' }, { status: 400 });
       }
       finalDominantTrait = serverDominantTrait;
-    } else {
-      // For sudah_tahu_minat, use the trait from the career profile or fallback
-      if (!finalDominantTrait) {
-        finalDominantTrait = actualTrait || 'The Thinker';
-      }
+    } else if (!finalDominantTrait) {
+      finalDominantTrait = actualTrait || 'The Thinker';
     }
 
-    let newResult;
-
-    const userTier = (session.user as any).tier || 'FREE';
-    const { isAllowed, limit } = await getRemainingAttempts(userId, quizType, userTier);
-
-    if (!assessmentId && !isAllowed) {
+    if (!assessmentId && !userId && !await allowAnonymousAssessment(getAssessmentClientIp(req))) {
       return NextResponse.json(
-        { error: 'Attempt Limit Reached', message: `Anda telah menggunakan ${limit} kesempatan gratis.` },
-        { status: 403 }
+        { error: 'Terlalu banyak percobaan. Coba lagi dalam 24 jam.' },
+        { status: 429 }
       );
     }
 
-    if (assessmentId) {
-      // Update existing
-      const existing = await db.query.assessmentResults.findFirst({
-        where: and(eq(assessmentResults.id, assessmentId), eq(assessmentResults.userId, userId))
-      });
+    const ownerWhere = userId
+      ? eq(assessmentResults.userId, userId)
+      : eq(assessmentResults.anonymousSessionId, anonymousSessionId!);
 
-      let updatedTraitScores = existing?.traitScores as Record<string, number> | undefined;
-      if (!updatedTraitScores || quizType === 'belum_tahu_minat') {
-        const computed = computeTraitScores(rawAnswers);
-        const hasValidComputed = Object.values(computed).some(val => typeof val === 'number' && val > 0);
-        if (hasValidComputed) {
-          updatedTraitScores = computed;
-        } else if (!updatedTraitScores) {
-          updatedTraitScores = { 'The Thinker': 0, 'The Creator': 0, 'The Connector': 0, 'The Builder': 0 };
-        }
-      }
-
-      const [updated] = await db.update(assessmentResults).set({
-        rawAnswers,
-        traitScores: updatedTraitScores,
-        dominantTrait: finalDominantTrait || existing?.dominantTrait || 'The Thinker',
-        selectedCareer: selectedCareer || existing?.selectedCareer || null,
-        careerSlug: careerSlug || existing?.careerSlug || null,
-        skillRatings: skillRatings || existing?.skillRatings || null,
-      }).where(and(eq(assessmentResults.id, assessmentId), eq(assessmentResults.userId, userId))).returning();
-      newResult = updated;
-    } else {
-      // Create new (Retake / First Time)
-      // Soft-delete the previous active result for this quizType
-      await db.update(assessmentResults)
-        .set({ isActive: false })
-        .where(
-          and(
-            eq(assessmentResults.userId, userId),
-            eq(assessmentResults.quizType, quizType),
-            eq(assessmentResults.isActive, true)
-          )
-        );
-
-      // Insert the new one
-      const [inserted] = await db.insert(assessmentResults).values({
-        userId: userId,
-        quizType: quizType,
-        isActive: true,
-        rawAnswers,
-        traitScores: quizType === 'belum_tahu_minat' ? computeTraitScores(rawAnswers) : { 'The Thinker': 0, 'The Creator': 0, 'The Connector': 0, 'The Builder': 0 },
-        dominantTrait: finalDominantTrait,
-        selectedCareer: selectedCareer || null,
-        careerSlug: careerSlug,
-        skillRatings: skillRatings || null,
-      }).returning();
-      newResult = inserted;
-    }
-
-    if (newResult && careerSlug) {
-      // Ensure roadmapProgress exists for this (userId, careerSlug)
-      const existingProgress = await db.query.roadmapProgress.findFirst({
-        where: and(
-          eq(roadmapProgress.userId, userId),
-          eq(roadmapProgress.careerSlug, careerSlug)
-        )
-      });
-      if (!existingProgress) {
-        await db.insert(roadmapProgress).values({
-          userId: userId,
-          careerSlug: careerSlug,
-          moduleStatuses: {},
+    const result = await transactionDb.transaction(async (tx) => {
+      let saved;
+      if (assessmentId) {
+        const existing = await tx.query.assessmentResults.findFirst({
+          where: and(eq(assessmentResults.id, assessmentId), ownerWhere),
         });
-      }
-    }
+        if (!existing) throw new MissingResultError();
 
-    return NextResponse.json({ success: true, result: newResult });
+        let updatedTraitScores = existing.traitScores as Record<string, number> | undefined;
+        if (!updatedTraitScores || quizType === 'belum_tahu_minat') {
+          const computed = computeTraitScores(rawAnswers);
+          const hasValidComputed = Object.values(computed).some((value) => typeof value === 'number' && value > 0);
+          if (hasValidComputed) updatedTraitScores = computed;
+          else if (!updatedTraitScores) {
+            updatedTraitScores = { 'The Thinker': 0, 'The Creator': 0, 'The Connector': 0, 'The Builder': 0 };
+          }
+        }
+
+        [saved] = await tx.update(assessmentResults).set({
+          rawAnswers,
+          traitScores: updatedTraitScores,
+          dominantTrait: finalDominantTrait || existing.dominantTrait || 'The Thinker',
+          selectedCareer: selectedCareer || existing.selectedCareer || null,
+          careerSlug: careerSlug || existing.careerSlug || null,
+          skillRatings: skillRatings || existing.skillRatings || null,
+        }).where(and(eq(assessmentResults.id, assessmentId), ownerWhere)).returning();
+        if (!saved) throw new MissingResultError();
+      } else {
+        await tx.update(assessmentResults).set({ isActive: false }).where(and(
+          ownerWhere,
+          eq(assessmentResults.quizType, quizType),
+          eq(assessmentResults.isActive, true)
+        ));
+
+        [saved] = await tx.insert(assessmentResults).values({
+          userId,
+          anonymousSessionId,
+          quizType,
+          isActive: true,
+          rawAnswers,
+          traitScores: quizType === 'belum_tahu_minat'
+            ? computeTraitScores(rawAnswers)
+            : { 'The Thinker': 0, 'The Creator': 0, 'The Connector': 0, 'The Builder': 0 },
+          dominantTrait: finalDominantTrait,
+          selectedCareer: selectedCareer || null,
+          careerSlug,
+          skillRatings: skillRatings || null,
+        }).returning();
+      }
+
+      if (saved && careerSlug && userId) {
+        await tx.insert(roadmapProgress).values({
+          userId,
+          careerSlug,
+          moduleStatuses: {},
+        }).onConflictDoNothing();
+      }
+      return saved;
+    });
+
+    return NextResponse.json({ success: true, result: { id: result.id } });
   } catch (error) {
+    if (error instanceof MissingResultError) {
+      return NextResponse.json({ error: 'Assessment not found' }, { status: 404 });
+    }
     console.error('Failed to sync assessment result:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
