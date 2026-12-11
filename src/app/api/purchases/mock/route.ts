@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
-import { subscribeProMock, buyGapReportMock, PRODUCTS_CONFIG } from '@/lib/payment_service';
+import { subscribeProMock } from '@/lib/payment_service';
 import { z } from 'zod';
 
 const purchaseSchema = z.object({
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { productKey, careerSlug } = parsed.data;
+    const { productKey } = parsed.data;
 
     if (productKey === 'pro_monthly') {
       const result = await subscribeProMock(
@@ -42,25 +42,10 @@ export async function POST(req: NextRequest) {
     }
 
     if (productKey === 'gap_report') {
-      if (!careerSlug) {
-        return NextResponse.json({ error: 'Career slug wajib diisi untuk laporan gap' }, { status: 400 });
-      }
-
-      const result = await buyGapReportMock({
-        userId: session.user.id,
-        careerSlug,
-        userEmail: session.user.email,
-        userName: session.user.name,
-      });
-
-      return NextResponse.json({
-        success: true,
-        message: result.alreadyPurchased
-          ? 'Laporan gap untuk karier ini sudah pernah dibeli.'
-          : 'Pembayaran berhasil dikonfirmasi! Laporan gap mendalam telah terbuka.',
-        alreadyPurchased: result.alreadyPurchased,
-        purchase: result.purchase,
-      });
+      return NextResponse.json(
+        { error: 'Pembayaran laporan Skill Gap belum tersedia.' },
+        { status: 503 }
+      );
     }
 
     return NextResponse.json({ error: 'Produk tidak valid' }, { status: 400 });

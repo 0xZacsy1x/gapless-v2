@@ -1,10 +1,9 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
-import gsap from 'gsap';
-import { useGSAP } from '@gsap/react';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Tooltip, Radar, Legend } from 'recharts';
-import { Brain, CheckCircle2, AlertTriangle, Lock, Check, ShieldCheck, ArrowRight, X, FileText, Download, Loader2, ExternalLink } from 'lucide-react';
+import { Brain, CheckCircle2, AlertTriangle, Lock, Check, ArrowRight, FileText, Download, Loader2, ExternalLink } from 'lucide-react';
 import { GapInsight } from '@/contexts/CareerContext';
 import Link from 'next/link';
 import { downloadBlobFile } from '@/lib/download-helper';
@@ -23,13 +22,9 @@ interface AnalysisResultBlockProps {
   isPurchased?: boolean;
   freeSummary?: FreeSummary | null;
   careerName?: string;
-  careerSlug?: string;
   assessmentId?: string;
-  onPurchaseSuccess?: () => void;
   onNext?: () => void;
-  onRetry?: () => void;
   nextLabel?: string;
-  showBackHome?: boolean;
   roadmapHref?: string;
 }
 
@@ -42,96 +37,19 @@ export function AnalysisResultBlock({
   isPurchased = true,
   freeSummary,
   careerName = 'Target Karier',
-  careerSlug = '',
   assessmentId,
-  onPurchaseSuccess,
   onNext,
-  onRetry,
   nextLabel = 'Buat Roadmap',
-  showBackHome = false,
   roadmapHref,
 }: AnalysisResultBlockProps) {
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const [isPaymentModalRendered, setIsPaymentModalRendered] = useState(false);
-  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
-  const [paymentSuccess, setPaymentSuccess] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  const paymentBackdropRef = useRef<HTMLDivElement>(null);
-  const paymentCardRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (showPaymentModal) {
-      setIsPaymentModalRendered(true);
-    } else if (isPaymentModalRendered && paymentBackdropRef.current && paymentCardRef.current) {
-      gsap.killTweensOf([paymentBackdropRef.current, paymentCardRef.current]);
-      gsap.to(paymentBackdropRef.current, {
-        opacity: 0,
-        duration: 0.2,
-        ease: 'power2.in',
-      });
-      gsap.to(paymentCardRef.current, {
-        scale: 0.95,
-        opacity: 0,
-        duration: 0.2,
-        ease: 'power2.in',
-        onComplete: () => setIsPaymentModalRendered(false),
-      });
-    }
-  }, [showPaymentModal]);
-
-  useGSAP(() => {
-    if (isPaymentModalRendered && showPaymentModal && paymentBackdropRef.current && paymentCardRef.current) {
-      gsap.killTweensOf([paymentBackdropRef.current, paymentCardRef.current]);
-      gsap.fromTo(
-        paymentBackdropRef.current,
-        { opacity: 0 },
-        { opacity: 1, duration: 0.25, ease: 'power2.out' }
-      );
-      gsap.fromTo(
-        paymentCardRef.current,
-        { scale: 0.95, opacity: 0 },
-        { scale: 1, opacity: 1, duration: 0.25, ease: 'back.out(1.4)' }
-      );
-    }
-  }, [isPaymentModalRendered, showPaymentModal]);
-
-  const handleMockPayment = async () => {
-    setIsProcessingPayment(true);
-    setErrorMsg(null);
-
-    try {
-      const res = await fetch('/api/purchases/mock', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          productKey: 'gap_report',
-          careerSlug,
-        }),
-      });
-
-      const data = await res.json();
-      if (res.ok) {
-        setPaymentSuccess(true);
-        setTimeout(() => {
-          setShowPaymentModal(false);
-          if (onPurchaseSuccess) onPurchaseSuccess();
-        }, 1200);
-      } else {
-        setErrorMsg(data.error || 'Gagal memproses pembayaran');
-      }
-    } catch (e) {
-      setErrorMsg('Terjadi kesalahan jaringan.');
-    } finally {
-      setIsProcessingPayment(false);
-    }
-  };
+  const router = useRouter();
+  const checkoutHref = assessmentId ? `/app/checkout?assessmentId=${assessmentId}` : '/results';
 
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
   const handleDownloadPdf = async () => {
     if (!isPurchased) {
-      setShowPaymentModal(true);
+      router.push(checkoutHref);
       return;
     }
 
@@ -234,13 +152,13 @@ export function AnalysisResultBlock({
               </p>
             </div>
           </div>
-          <button
-            onClick={() => setShowPaymentModal(true)}
-            className="px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-2xs transition-colors shrink-0 self-start lg:self-auto cursor-pointer btn-press"
+          <Link
+            href={checkoutHref}
+            className="min-h-11 px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-2xs transition-colors shrink-0 self-start lg:self-auto cursor-pointer btn-press"
           >
             <Lock className="w-3.5 h-3.5 text-amber-400" />
             <span>Buka Laporan Lengkap (Rp 9.900)</span>
-          </button>
+          </Link>
         </div>
       )}
 
@@ -387,13 +305,13 @@ export function AnalysisResultBlock({
                   <p className="text-xs text-slate-500 mb-4 max-w-sm mx-auto leading-relaxed">
                     Dapatkan analisis naratif personal AI, diagnosis mendalam per skill, evaluasi 8 soft skills, latihan mingguan, dan dokumen laporan resmi 11 halaman.
                   </p>
-                  <button
-                    onClick={() => setShowPaymentModal(true)}
-                    className="btn-press px-5 py-2.5 rounded-xl bg-[#0066FF] hover:bg-[#0052cc] text-white text-xs font-semibold shadow-xs transition-colors flex items-center justify-center gap-1.5 mx-auto cursor-pointer"
+                  <Link
+                    href={checkoutHref}
+                    className="btn-press min-h-11 px-5 py-2.5 rounded-xl bg-[#0066FF] hover:bg-[#0052cc] text-white text-xs font-semibold shadow-xs transition-colors flex items-center justify-center gap-1.5 mx-auto cursor-pointer"
                   >
                     <FileText className="w-3.5 h-3.5" />
                     Buka Laporan Lengkap — Rp9.900
-                  </button>
+                  </Link>
                 </div>
               </div>
             )}
@@ -475,83 +393,6 @@ export function AnalysisResultBlock({
         </div>
       </div>
 
-      {/* Modal Pembayaran (Mock Payment Dialog) */}
-      {isPaymentModalRendered && (
-        <div
-          ref={paymentBackdropRef}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs print:hidden"
-        >
-          <div
-            ref={paymentCardRef}
-            className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-slate-100 relative"
-          >
-            <button
-              onClick={() => setShowPaymentModal(false)}
-              className="absolute top-5 right-5 p-1 rounded-lg hover:bg-slate-100 text-slate-400 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="text-center mb-6">
-              <div className="w-14 h-14 rounded-2xl bg-blue-50 border border-blue-200 text-[#0066FF] flex items-center justify-center mx-auto mb-3 shadow-xs">
-                <FileText className="w-7 h-7 text-[#0066FF]" />
-              </div>
-              <h3 className="text-xl font-bold text-slate-900">Buka Laporan Analisis Gap</h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Target Karier: <strong className="text-slate-800">{careerName}</strong>
-              </p>
-            </div>
-
-            <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 mb-6 text-xs space-y-2">
-              <div className="flex justify-between text-slate-600">
-                <span>Produk:</span>
-                <span className="font-semibold text-slate-900">Laporan Gap &amp; PDF</span>
-              </div>
-              <div className="flex justify-between text-slate-600">
-                <span>Masa Berlaku:</span>
-                <span className="font-semibold text-slate-900">Permanen (Selamanya)</span>
-              </div>
-              <div className="flex justify-between text-slate-900 font-bold pt-2 border-t border-slate-200 text-sm">
-                <span>Total Pembayaran:</span>
-                <span className="text-blue-600">Rp 9.900</span>
-              </div>
-            </div>
-
-            {errorMsg && (
-              <p className="text-xs text-rose-600 bg-rose-50 p-3 rounded-xl mb-4 text-center">
-                {errorMsg}
-              </p>
-            )}
-
-            {paymentSuccess ? (
-              <div className="p-4 rounded-xl bg-emerald-50 text-emerald-700 text-center font-bold text-xs flex items-center justify-center gap-2">
-                <Check className="w-4 h-4 text-emerald-600" />
-                Pembayaran Berhasil! Membuka laporan...
-              </div>
-            ) : (
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setShowPaymentModal(false)}
-                  className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  onClick={handleMockPayment}
-                  disabled={isProcessingPayment}
-                  className="btn-press flex-1 py-2.5 rounded-xl bg-[#0066FF] hover:bg-[#0052cc] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
-                >
-                  {isProcessingPayment ? 'Memproses...' : 'Konfirmasi Bayar'}
-                </button>
-              </div>
-            )}
-
-            <p className="text-[10px] text-slate-400 text-center mt-4">
-              Simulasi Pembayaran Mock untuk Hackathon/Demo. Langsung aktif seketika.
-            </p>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -86,10 +86,10 @@ export default async function ReportPage({
           </p>
           <div className="pt-2 flex flex-col gap-2">
             <Link
-              href={`/hasil/${assessmentId}`}
-              className="w-full py-2.5 px-4 rounded-xl bg-blue-600 text-white text-xs font-semibold"
+              href={`/app/checkout?assessmentId=${assessmentId}`}
+              className="inline-flex min-h-11 w-full items-center justify-center py-2.5 px-4 rounded-xl bg-blue-600 text-white text-xs font-semibold"
             >
-              Buka di Halaman Hasil (Rp9.900)
+              Buka checkout laporan (Rp9.900)
             </Link>
             <Link
               href="/results"

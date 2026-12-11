@@ -1,6 +1,6 @@
 import { db } from '@/db';
-import { userPurchases, products, users } from '@/db/schema';
-import { eq, and, sql, gt, desc } from 'drizzle-orm';
+import { userPurchases, users } from '@/db/schema';
+import { eq, and, gt, desc } from 'drizzle-orm';
 
 export interface ProductItem {
   key: string;
@@ -204,52 +204,4 @@ export async function subscribeProMock(userId: string, userEmail?: string | null
     purchase: result,
     periodEnd: newPeriodEnd,
   };
-}
-
-/**
- * Beli Laporan Gap Mendalam per career_slug (Mock Payment)
- * Idempotent: Jika sudah dibeli, tidak membuat baris ganda
- */
-export async function buyGapReportMock(params: {
-  userId: string;
-  careerSlug: string;
-  userEmail?: string | null;
-  userName?: string | null;
-}) {
-  const { userId, careerSlug, userEmail, userName } = params;
-  const product = PRODUCTS_CONFIG.gap_report;
-
-  const existing = await hasGapReport(userId, careerSlug);
-  if (existing) {
-    const rows = await db
-      .select()
-      .from(userPurchases)
-      .where(
-        and(
-          eq(userPurchases.userId, userId),
-          eq(userPurchases.productKey, 'gap_report'),
-          eq(userPurchases.careerSlug, careerSlug)
-        )
-      )
-      .limit(1);
-    return { success: true, alreadyPurchased: true, purchase: rows[0] };
-  }
-
-  const [purchase] = await db
-    .insert(userPurchases)
-    .values({
-      userId,
-      productKey: 'gap_report',
-      careerSlug,
-      amount: product.price,
-      isActive: true,
-      isMockPayment: true,
-      metadata: {
-        email: userEmail,
-        name: userName,
-      },
-    })
-    .returning();
-
-  return { success: true, alreadyPurchased: false, purchase };
 }

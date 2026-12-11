@@ -9,7 +9,8 @@ export default async function LoginPage({
   searchParams: Promise<{ callbackUrl?: string }>;
 }) {
   const parsed = z.string().refine((value) =>
-    value === '/app/checkout' ||
+    (value.startsWith('/app/checkout?assessmentId=') &&
+      z.uuid().safeParse(value.slice('/app/checkout?assessmentId='.length)).success) ||
     (value.startsWith('/results/') && z.uuid().safeParse(value.slice('/results/'.length)).success)
   ).safeParse((await searchParams).callbackUrl);
   const callbackUrl = parsed.success ? parsed.data : '/results';
@@ -20,8 +21,8 @@ export default async function LoginPage({
       <section className="w-full max-w-sm border border-[#E4E4E7] bg-white p-8 text-center">
         <h1 className="text-2xl font-semibold text-[#09090B]">Masuk ke Gapless</h1>
         <p className="mt-3 text-sm text-[#52525B]">
-          {callbackUrl === '/app/checkout'
-            ? 'Masuk untuk melanjutkan ke halaman Pro.'
+          {callbackUrl.startsWith('/app/checkout?assessmentId=')
+            ? 'Masuk untuk melanjutkan ke checkout laporan Skill Gap.'
             : 'Masuk untuk melihat hasil asesmen lengkapmu.'}
         </p>
         <LoginButton callbackUrl={callbackUrl} />
