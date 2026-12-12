@@ -2,7 +2,7 @@
  * Konfigurasi Paket & Produk Gapless
  * Model Final:
  * 1. Gapless Pro — Rp29.000/bulan (Langganan)
- * 2. Laporan Gap Mendalam — Rp9.900/karier (One-time, dibeli terpisah)
+ * 2. Dua laporan sekali bayar per hasil asesmen, terpisah dari Pro
  */
 
 export interface PlanFeature {
@@ -30,7 +30,7 @@ export const PLAN_CONFIG = {
     ] as PlanFeature[],
     lockedFeatures: [
       { text: 'Re-assessment berkala tanpa batas' },
-      { text: 'Skor tiap kompetensi & urutan prioritas perbaikan' },
+      { text: 'Rencana belajar mingguan lanjutan' },
       { text: 'Roadmap personal 4 fase lengkap & rencana 4 minggu' },
       { text: 'Katalog kegiatan lengkap + filter + alasan kecocokan gap' },
       { text: 'Misi soft skill bulanan terarah dengan umpan balik' },
@@ -48,8 +48,8 @@ export const PLAN_CONFIG = {
     description: 'Akselerasi karier lengkap: asesmen unlimited, rekomendasi kegiatan personal, dan misi berkala.',
     includedFeatures: [
       { text: 'Re-assessment berkala tanpa batas (unlimited)' },
-      { text: 'Skor tiap kompetensi (current vs required & besar gap)' },
-      { text: 'Urutan prioritas perbaikan dengan alasan terstruktur' },
+      { text: 'Rencana belajar mingguan lanjutan' },
+      { text: 'Roadmap 4 fase dengan materi terarah' },
       { text: 'Roadmap semua gap + rencana belajar 4 minggu' },
       { text: 'Katalog kegiatan lengkap + filter gap/deadline/level' },
       { text: 'Penjelasan personal "kenapa kegiatan cocok untuk gap kamu"' },
@@ -69,12 +69,14 @@ export const PRODUCTS = {
     priceWithCurrency: 'Rp 29.000/bulan',
     description: 'Langganan bulanan fitur lanjutan: re-assessment berkala, prioritas perbaikan, rekomendasi kegiatan lengkap, dan misi soft skill.',
   },
-  gap_report: {
-    key: 'gap_report',
-    name: 'Laporan Gap Mendalam',
-    price: 9900,
-    priceFormatted: '9.900',
-    priceWithCurrency: 'Rp 9.900/karier',
-    description: 'Buka grafik radar interaktif, narasi kesenjangan AI lengkap, prioritas perbaikan, dan unduh laporan resmi format PDF.',
+  interest_analysis: {
+    key: 'interest_analysis',
+    name: 'Analisis Lengkap Hasil Asesmen Minat',
+    description: 'Rincian trait dan penjelasan lengkap untuk satu hasil asesmen minat.',
+  },
+  skill_gap_report: {
+    key: 'skill_gap_report',
+    name: 'Laporan Skill Gap Mendalam',
+    description: 'Rincian penguasaan skill dan laporan lengkap untuk satu hasil asesmen.',
   },
 };

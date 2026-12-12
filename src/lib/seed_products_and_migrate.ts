@@ -1,6 +1,6 @@
 import { db } from '@/db';
 import { products, userPurchases, users } from '@/db/schema';
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 
 async function main() {
   console.log('🌱 Seeding products...');
@@ -19,12 +19,21 @@ async function main() {
         isActive: true,
       },
       {
-        key: 'gap_report',
-        name: 'Laporan Gap Mendalam',
+        key: 'interest_analysis',
+        name: 'Analisis Lengkap Hasil Asesmen Minat',
         type: 'one_time',
         price: 9900,
-        priceFormatted: 'Rp 9.900',
-        description: 'Buka grafik radar interaktif, narasi analisis kesenjangan AI lengkap, prioritas perbaikan, dan unduh laporan resmi format PDF.',
+        priceFormatted: 'Rp9.900',
+        description: 'Rincian trait untuk satu hasil asesmen minat.',
+        isActive: true,
+      },
+      {
+        key: 'skill_gap_report',
+        name: 'Laporan Skill Gap Mendalam',
+        type: 'one_time',
+        price: 14900,
+        priceFormatted: 'Rp14.900',
+        description: 'Rincian skill dan laporan lengkap untuk satu hasil asesmen.',
         isActive: true,
       },
     ])

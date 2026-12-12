@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { CAREER_PROFILES as CAREERS, findCareerProfile, formatShortCareer, type CurriculumPhase } from '@/data/gaplessData';
+import { CAREER_PROFILES as CAREERS, findCareerProfile, formatShortCareer, type CurriculumPhase, type CareerProfile } from '@/data/gaplessData';
 import { RoadmapView } from '@/components/RoadmapView';
 import type { RoadmapNode } from '@/contexts/CareerContext';
 import { useAuthGuard } from '@/hooks/useAuthGuard';
@@ -15,9 +15,10 @@ type AssessmentResult = {
   id: string;
   createdAt: Date | null;
   selectedCareer: string | null;
-  skillRatings: unknown;
   quizType: string;
   careerSlug: string | null;
+  skillRatings: unknown;
+  hasSkillGapReport: boolean;
   moduleStatuses?: unknown;
 };
 
@@ -28,9 +29,8 @@ interface RoadmapClientProps {
   serverIsPro?: boolean;
 }
 
-export default function RoadmapClient({ history, initialAssessmentId, serverUserTier, serverIsPro }: RoadmapClientProps) {
-  const { session, status } = useAuthGuard();
-  const userTier = (session?.user as { tier?: string })?.tier || serverUserTier || 'Free';
+export default function RoadmapClient({ history, initialAssessmentId, serverIsPro }: RoadmapClientProps) {
+  const { status } = useAuthGuard();
   const isPro = Boolean(serverIsPro);
 
 
@@ -48,7 +48,7 @@ export default function RoadmapClient({ history, initialAssessmentId, serverUser
 
   const [overrideData, setOverrideData] = useState<{ 
     id: string; 
-    selectedCareer: any; 
+    selectedCareer: CareerProfile;
     roadmapWithProgress: RoadmapNode[];
     skillRatings?: Record<string, number>;
   } | undefined>(undefined);
@@ -86,12 +86,12 @@ export default function RoadmapClient({ history, initialAssessmentId, serverUser
               };
             }
 
-            const moduleStatuses: Record<string, boolean> = (selectedHistory.moduleStatuses as Record<string, boolean>) || {};
+            const moduleStatuses = (selectedHistory.moduleStatuses as Record<string, unknown>) || {};
             const slugify = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
 
             const completedModules = phase.modules.filter((_module: string) => {
               const moduleSlug = slugify(_module);
-              const completedResources = (moduleStatuses as any)?._completed_resources?.[moduleSlug];
+              const completedResources = (moduleStatuses._completed_resources as Record<string, number[]> | undefined)?.[moduleSlug];
               if (Array.isArray(completedResources)) {
                 return completedResources.length >= 4;
               }
@@ -136,7 +136,7 @@ export default function RoadmapClient({ history, initialAssessmentId, serverUser
         const profile = CAREERS.find((c: { title: string }) => c.title === selectedHistory.selectedCareer);
         if (profile && profile.roadmap) {
           const rawSkillRatings = (selectedHistory.skillRatings as Record<string, number>) || {};
-          const moduleStatuses: Record<string, boolean> = (selectedHistory.moduleStatuses as Record<string, boolean>) || {};
+          const moduleStatuses = (selectedHistory.moduleStatuses as Record<string, unknown>) || {};
           const slugify = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
 
           const fallbackNodes = profile.roadmap.map((phase: CurriculumPhase, phaseIdx: number) => {
@@ -155,7 +155,7 @@ export default function RoadmapClient({ history, initialAssessmentId, serverUser
 
             const completedModules = phase.modules.filter((_module: string) => {
               const moduleSlug = slugify(_module);
-              const completedResources = (moduleStatuses as any)?._completed_resources?.[moduleSlug];
+              const completedResources = (moduleStatuses._completed_resources as Record<string, number[]> | undefined)?.[moduleSlug];
               if (Array.isArray(completedResources)) {
                 return completedResources.length >= 4;
               }
@@ -273,7 +273,7 @@ export default function RoadmapClient({ history, initialAssessmentId, serverUser
           </div>
         ) : overrideData ? (
           <div>
-            <RoadmapView overrideData={overrideData} isPro={isPro} />
+            <RoadmapView overrideData={overrideData} isPro={isPro} hasSkillGapReport={selectedHistory?.hasSkillGapReport} />
           </div>
         ) : (
           <div className="max-w-4xl mx-auto px-4 py-20 text-center">

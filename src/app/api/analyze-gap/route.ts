@@ -4,19 +4,16 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { auth } from '@/auth';
 import { checkRateLimit } from '@/lib/rateLimit';
-import { hasGapReport } from '@/lib/payment_service';
+import { hasReportEntitlement } from '@/lib/payment_service';
+import { db } from '@/db';
+import { assessmentResults } from '@/db/schema';
+import { and, eq } from 'drizzle-orm';
+import { findCareerProfile, getSkillGapData } from '@/data/gaplessData';
 
 const google = createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY || '' });
 
 const RequestSchema = z.object({
-  assessmentId: z.string().optional(),
-  roleName: z.string().min(1, "Role name tidak boleh kosong"),
-  careerSlug: z.string().optional(),
-  skillGapData: z.array(z.object({
-    name: z.string(),
-    current: z.number().min(0).max(10),
-    required: z.number().min(0).max(10)
-  })).min(1, "Skill gap data tidak boleh kosong")
+  assessmentId: z.uuid(),
 });
 
 const GapInsightSchema = z.object({
@@ -52,35 +49,27 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Bad Request', details: validationResult.error.format() }, { status: 400 });
     }
 
-    const { assessmentId, skillGapData, roleName, careerSlug: rawSlug } = validationResult.data;
-    const careerSlug = rawSlug || roleName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+    const { assessmentId } = validationResult.data;
+    const assessment = await db.query.assessmentResults.findFirst({ where: and(eq(assessmentResults.id, assessmentId), eq(assessmentResults.userId, session.user.id)) });
+    if (!assessment) return NextResponse.json({ error: 'Asesmen tidak ditemukan.' }, { status: 404 });
+    const profile = findCareerProfile(assessment.careerSlug || assessment.selectedCareer || '');
+    if (!profile) return NextResponse.json({ error: 'Karier belum dipilih.' }, { status: 400 });
+    const roleName = profile.title;
+    const careerSlug = profile.id;
+    const skillGapData = getSkillGapData(profile, (assessment.skillRatings as Record<string, number>) || {});
+    if (!skillGapData.length) return NextResponse.json({ error: 'Data skill belum tersedia.' }, { status: 400 });
 
     // Cek apakah user telah membeli Laporan Gap untuk career path ini
-    const isPurchased = await hasGapReport(session.user.id, careerSlug);
+    const isPurchased = await hasReportEntitlement(session.user.id, assessmentId, 'skill_gap_report');
 
     // 🔒 GATING: Jika belum bayar, return 402 + Ringkasan Teks Gratis Saja (Tanpa Analisis AI Narasi & Dokumen PDF)
     if (!isPurchased) {
-      const summaryMatching = skillGapData
-        .filter((s) => s.current >= s.required)
-        .map((s) => s.name);
-      
-      const summaryDevelopment = skillGapData
-        .filter((s) => s.current < s.required)
-        .map((s) => s.name);
-
       return NextResponse.json(
         {
           isPurchased: false,
           error: 'Payment Required',
-          message: 'Analisis narasi AI mendalam & dokumen laporan resmi PDF terkunci. Beli seharga Rp9.900 untuk membuka akses permanen.',
-          productKey: 'gap_report',
-          careerSlug,
-          price: 9900,
-          priceFormatted: 'Rp 9.900',
-          freeSummary: {
-            matchingSkills: summaryMatching,
-            developmentSkills: summaryDevelopment,
-          },
+          message: 'Laporan Skill Gap Mendalam terkunci.',
+          productKey: 'skill_gap_report',
         },
         { status: 402 }
       );
@@ -125,8 +114,8 @@ Berikan analisis terstruktur menggunakan Bahasa Indonesia yang profesional dan m
       } else {
         throw new Error('GEMINI_API_KEY missing');
       }
-    } catch (primaryError: any) {
-      console.warn('⚠️ Gemini 3.8 Flash terkendala, mencoba fallback ke Gemini 3.5 Flash Lite...', primaryError?.message);
+    } catch (primaryError: unknown) {
+      console.warn('Gemini utama terkendala, mencoba fallback:', primaryError instanceof Error ? primaryError.message : String(primaryError));
       try {
         if (process.env.GEMINI_API_KEY) {
           const liteResult = await generateObject({
@@ -143,8 +132,8 @@ Berikan analisis terstruktur menggunakan Bahasa Indonesia yang profesional dan m
         } else {
           throw new Error('GEMINI_API_KEY missing');
         }
-      } catch (liteError: any) {
-        console.warn('⚠️ Semua LLM API terkendala, menggunakan analisis kesenjangan terstruktur...', liteError?.message);
+      } catch (liteError: unknown) {
+        console.warn('Gemini fallback terkendala:', liteError instanceof Error ? liteError.message : String(liteError));
         
         const matching = skillGapData
           .filter(s => s.current >= s.required)

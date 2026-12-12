@@ -3,8 +3,7 @@ import { redirect } from 'next/navigation';
 import { db } from '@/db';
 import { assessmentResults } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
-import { hasGapReport } from '@/lib/payment_service';
-import { findCareerProfile } from '@/data/gaplessData';
+import { hasReportEntitlement } from '@/lib/payment_service';
 import { getOrCreateReportContent } from '@/lib/report_generator';
 import { ReportDocumentClient } from './ReportDocumentClient';
 import Link from 'next/link';
@@ -13,7 +12,7 @@ import { Lock, ArrowLeft } from 'lucide-react';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Laporan Analisis Kesiapan Karier | Gapless Advisory',
+  title: 'Laporan Skill Gap Mendalam | Gapless',
   robots: {
     index: false,
     follow: false,
@@ -65,14 +64,8 @@ export default async function ReportPage({
   }
 
   const careerTitle = assessment.selectedCareer || 'General Career';
-  const careerProfile = findCareerProfile(assessment.careerSlug || careerTitle);
-  const careerSlug =
-    assessment.careerSlug ||
-    careerProfile?.id ||
-    careerTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-
   // 2. Cek status kepemilikan / pembelian
-  const isPurchased = await hasGapReport(session.user.id, careerSlug);
+  const isPurchased = await hasReportEntitlement(session.user.id, assessment.id, 'skill_gap_report');
   if (!isPurchased) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
@@ -82,14 +75,14 @@ export default async function ReportPage({
           </div>
           <h2 className="text-lg font-bold text-slate-800">Laporan Komprehensif Terkunci</h2>
           <p className="text-xs text-slate-600 leading-relaxed">
-            Laporan Analisis Kesiapan Karier format konsultan (11 halaman lengkap) memerlukan akses Laporan Gap Mendalam untuk peran <strong>{careerTitle}</strong>.
+            Laporan lengkap memerlukan akses Laporan Skill Gap Mendalam untuk peran <strong>{careerTitle}</strong>.
           </p>
           <div className="pt-2 flex flex-col gap-2">
             <Link
-              href={`/app/checkout?assessmentId=${assessmentId}`}
+              href={`/app/checkout?assessmentId=${assessmentId}&product=skill_gap_report`}
               className="inline-flex min-h-11 w-full items-center justify-center py-2.5 px-4 rounded-xl bg-blue-600 text-white text-xs font-semibold"
             >
-              Buka checkout laporan (Rp9.900)
+              Lihat Laporan Skill Gap Mendalam
             </Link>
             <Link
               href="/results"

@@ -8,7 +8,7 @@ export async function POST() {
   }
 
   return NextResponse.json(
-    { error: 'Pembayaran laporan Skill Gap belum tersedia.' },
+    { error: 'Pembayaran Laporan Skill Gap Mendalam belum tersedia.' },
     { status: 503, headers: { 'Cache-Control': 'no-store' } }
   );
 }

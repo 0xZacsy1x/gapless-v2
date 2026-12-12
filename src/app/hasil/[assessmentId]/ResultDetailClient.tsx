@@ -17,6 +17,49 @@ import dynamic from "next/dynamic";
 import { GapInsight } from "@/contexts/CareerContext";
 import { SJTSoftSkillsCard } from "@/components/SJTSoftSkillsCard";
 import { CareerIcon, TraitIcon } from "@/components/ui/AppIcons";
+import type { ReportProductKey } from "@/lib/payment_service";
+import Link from "next/link";
+import { ResultFeedbackCard } from "@/components/ResultFeedbackCard";
+
+function InterestResult({ dominantTrait, resultId }: { dominantTrait: string; resultId: string }) {
+  const meta = TRAIT_META[dominantTrait as Trait];
+  return (
+    <section className="mb-8 border border-border-hair bg-surface-panel p-6 sm:p-8">
+      <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Hasil Asesmen Minat</p>
+      <h1 className="mt-2 font-showcase text-3xl font-bold tracking-tight text-ink">{dominantTrait}</h1>
+      <p className="mt-3 max-w-2xl text-sm leading-6 text-ink-body">{meta?.description}</p>
+      <div className="mt-7 border-t border-border-hair pt-6">
+        <h2 className="text-lg font-semibold text-ink">Rincian Trait</h2>
+        <p className="mt-1 text-sm text-ink-body">Penjelasan hasil, skor, dan pola trait tersedia dalam analisis lengkap.</p>
+        <div aria-hidden="true" className="mt-4 space-y-3 border border-border-hair bg-surface-muted p-4 blur-[3px] select-none">
+          <div className="h-3 w-28 bg-border-hair" /><div className="h-2 w-3/4 bg-border-hair" />
+          <div className="h-3 w-36 bg-border-hair" /><div className="h-2 w-1/2 bg-border-hair" />
+        </div>
+        <Link href={`/app/checkout?assessmentId=${resultId}&product=interest_analysis`} className="btn-press mt-5 inline-flex min-h-11 w-full max-w-full items-center justify-center bg-brand-primary px-5 py-3 text-center text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary active:scale-[0.97] sm:w-auto">
+          Lihat Analisis Lengkap Hasil Asesmen Minat
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+function SkillGapPreview({ resultId, summary }: { resultId: string; summary: { strengths: string[]; blindSpots: string[] } }) {
+  return (
+    <>
+      <div className="grid gap-4 md:grid-cols-2">
+        <section className="border border-border-hair bg-surface-panel p-5"><h3 className="font-semibold text-ink">Kekuatan Utama</h3><p className="mt-2 text-sm leading-6 text-ink-body">{summary.strengths.length ? summary.strengths.join(', ') : 'Kemampuanmu masih berkembang secara merata.'}</p></section>
+        <section className="border border-border-hair bg-surface-panel p-5"><h3 className="font-semibold text-ink">Blind Spots</h3><p className="mt-2 text-sm leading-6 text-ink-body">{summary.blindSpots.length ? summary.blindSpots.join(', ') : 'Belum ada area utama yang perlu diprioritaskan.'}</p></section>
+      </div>
+      <section className="mt-5 border border-blue-tint-bd bg-blue-tint p-6 sm:p-8">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div><h3 className="text-lg font-semibold text-ink">Laporan Skill Gap Mendalam</h3><p className="mt-1 max-w-xl text-sm leading-6 text-ink-body">Rincian Penguasaan Skill, perbandingan dengan target industri, radar lengkap, dan laporan PDF tersedia untuk hasil ini.</p></div>
+          <Link href={`/app/checkout?assessmentId=${resultId}&product=skill_gap_report`} className="btn-press inline-flex min-h-11 w-full shrink-0 items-center justify-center bg-brand-primary px-5 py-3 text-center text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary active:scale-[0.97] sm:w-auto">Lihat Laporan Skill Gap Mendalam</Link>
+        </div>
+      </section>
+      <Link href={`/roadmap?assessmentId=${resultId}`} className="mt-5 inline-flex min-h-11 items-center text-sm font-semibold text-brand-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">Buka Roadmap Belajar <ArrowRight className="ml-2 h-4 w-4" /></Link>
+    </>
+  );
+}
 
 const ArchetypeReasoningBlock = dynamic(
   () => import("@/components/ArchetypeReasoningBlock").then((mod) => mod.ArchetypeReasoningBlock),
@@ -78,25 +121,36 @@ interface Props {
   resultId: string;
   selectedCareer?: string | null;
   skillRatings?: Record<string, number> | null;
+  softSkillSummary: { strengths: string[]; blindSpots: string[] };
+  hasSkillGapResult: boolean;
+  hasInterestAnalysis: boolean;
+  hasSkillGapReport: boolean;
+  previewProducts?: ReportProductKey[];
   dominantTrait: string;
   quizType: string;
-  traitScores: Record<string, number>;
+  traitScores?: Record<string, number>;
 }
 
 export function ResultDetailClient({
   resultId,
   selectedCareer,
   skillRatings,
+  softSkillSummary,
+  hasSkillGapResult,
+  hasInterestAnalysis,
+  hasSkillGapReport,
+  previewProducts = [],
   dominantTrait,
   quizType,
   traitScores,
 }: Props) {
+  const isInterestPreview = previewProducts.includes("interest_analysis");
+  const isSkillGapPreview = previewProducts.includes("skill_gap_report");
   const router = useRouter();
   const { selectCareer, setCurrentView, setQuizType, setCurrentAssessmentId } = useGaplessContext();
 
   const [gapInsight, setGapInsight] = useState<GapInsight | null>(null);
-  const [isPurchased, setIsPurchased] = useState<boolean>(true);
-  const [freeSummary, setFreeSummary] = useState<{ matchingSkills: string[]; developmentSkills: string[] } | null>(null);
+  const isPurchased = hasSkillGapReport;
   const [isLoadingGapAi, setIsLoadingGapAi] = useState(false);
   const [chartReady, setChartReady] = useState(false);
   const [selectingCareerId, setSelectingCareerId] = useState<string | null>(null);
@@ -106,12 +160,6 @@ export function ResultDetailClient({
     if (!selectedCareer) return null;
     return CAREER_PROFILES.find((c) => c.title.toLowerCase() === selectedCareer.toLowerCase() || c.id === selectedCareer) || null;
   }, [selectedCareer]);
-
-  const careerSlug = useMemo(() => {
-    if (careerProfile?.id) return careerProfile.id;
-    if (selectedCareer) return selectedCareer.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)+/g, "");
-    return "";
-  }, [careerProfile, selectedCareer]);
 
   // Compute skill gap data
   const skillGapData = useMemo(() => {
@@ -146,28 +194,23 @@ export function ResultDetailClient({
   }, []);
 
   const fetchInsight = useCallback(async () => {
-    if (!careerProfile || !skillGapData.length) return;
+    if (!hasSkillGapReport || !careerProfile || !skillGapData.length) return;
 
     setIsLoadingGapAi(true);
     try {
-      const res = await fetch("/api/analyze-gap", {
+      const endpoint = isSkillGapPreview
+        ? "/api/dev/checkout-preview/analyze-gap"
+        : "/api/analyze-gap";
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           assessmentId: resultId,
-          skillGapData,
-          roleName: careerProfile.title,
-          careerSlug,
         }),
       });
 
-      if (res.status === 402) {
+      if (res.ok) {
         const data = await res.json();
-        setIsPurchased(false);
-        setFreeSummary(data.freeSummary || null);
-      } else if (res.ok) {
-        const data = await res.json();
-        setIsPurchased(true);
         setGapInsight(data);
       }
     } catch (err) {
@@ -175,19 +218,14 @@ export function ResultDetailClient({
     } finally {
       setIsLoadingGapAi(false);
     }
-  }, [careerProfile, skillGapData, careerSlug, resultId]);
+  }, [careerProfile, skillGapData, resultId, hasSkillGapReport, isSkillGapPreview]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => { void fetchInsight(); }, 0);
     return () => window.clearTimeout(timeout);
   }, [fetchInsight]);
 
-  const hasTraitScores = useMemo(() => {
-    if (!traitScores) return false;
-    return Object.values(traitScores).some((val) => typeof val === "number" && val > 0);
-  }, [traitScores]);
-
-  const isValidationPath = quizType === "sudah_tahu_minat" || !hasTraitScores;
+  const isValidationPath = quizType === "sudah_tahu_minat";
 
   const handleSelectCareer = (career: CareerProfile) => {
     setSelectingCareerId(career.id);
@@ -211,13 +249,16 @@ export function ResultDetailClient({
   // ── Render Tampilan Jika Belum Memilih Karier Spesifik ──
   if (!careerProfile) {
     return (
+      <>
       <div className="container mx-auto px-4 sm:px-6 py-8 max-w-6xl">
         {/* Archetype Reasoning Section */}
         <div className="mb-10">
-          <ArchetypeReasoningBlock
+          {hasInterestAnalysis ? <ArchetypeReasoningBlock
             dominantTrait={dominantTrait}
-            traitScores={traitScores}
-          />
+            traitScores={traitScores || {}}
+            isPreviewMode={isInterestPreview}
+            feedback={<ResultFeedbackCard assessmentId={resultId} assessmentType="interest" />}
+          /> : <InterestResult dominantTrait={dominantTrait} resultId={resultId} />}
         </div>
 
         {/* CTA Banner: Pilih Karier untuk Lanjut */}
@@ -372,11 +413,13 @@ export function ResultDetailClient({
           </a>
         </div>
       </div>
+      </>
     );
   }
 
   // ── Render Tampilan Normal (Karier Sudah Terpilih) ──
   return (
+    <>
     <div className="container mx-auto px-4 sm:px-6 py-8 max-w-6xl">
       {/* Header Validasi Karier (Khusus Jalur Sudah Tahu Minat / Studi Kasus) */}
       {isValidationPath ? (
@@ -427,14 +470,19 @@ export function ResultDetailClient({
       ) : (
         /* Archetype Reasoning Section (Khusus Jalur Belum Tahu Minat) */
         <div className="mb-8">
-          <ArchetypeReasoningBlock
+          {hasInterestAnalysis ? <ArchetypeReasoningBlock
             dominantTrait={dominantTrait}
-            traitScores={traitScores}
-          />
+            traitScores={traitScores || {}}
+            isPreviewMode={isInterestPreview}
+            feedback={<ResultFeedbackCard assessmentId={resultId} assessmentType="interest" />}
+          /> : <InterestResult dominantTrait={dominantTrait} resultId={resultId} />}
         </div>
       )}
 
-      {/* Skill Readiness Card (Terbuka untuk semua user) */}
+      <h2 className="mb-5 font-showcase text-2xl font-bold tracking-tight text-ink sm:text-3xl">Analisis Skill Gap</h2>
+      {!hasSkillGapReport ? <SkillGapPreview resultId={resultId} summary={softSkillSummary} /> : <>
+
+      {/* Rincian kesiapan untuk pemilik Laporan Skill Gap Mendalam */}
       <div className="mb-8">
         <SkillReadinessCard
           career={careerProfile}
@@ -445,6 +493,7 @@ export function ResultDetailClient({
           }
           assessmentId={resultId}
           isPurchased={isPurchased}
+          isPreviewMode={isSkillGapPreview}
           onUnlockClick={() => {
             const el = document.getElementById('laporan-eksekutif-section');
             if (el) {
@@ -458,6 +507,7 @@ export function ResultDetailClient({
       <SJTSoftSkillsCard
         skillRatings={skillRatings || {}}
         isPurchased={isPurchased}
+        isPreviewMode={isSkillGapPreview}
         assessmentId={resultId}
         careerTitle={careerProfile?.title || selectedCareer || 'Target Karier'}
         onUnlockClick={() => {
@@ -477,12 +527,15 @@ export function ResultDetailClient({
           isLoadingGapAi={isLoadingGapAi}
           gapInsight={gapInsight}
           isPurchased={isPurchased}
-          freeSummary={freeSummary}
+          isPreviewMode={isSkillGapPreview}
           careerName={careerProfile.title}
           assessmentId={resultId}
           roadmapHref={`/roadmap?assessmentId=${resultId}`}
         />
       </div>
+      {hasSkillGapResult && <div className="mt-8"><ResultFeedbackCard assessmentId={resultId} assessmentType="skill_gap" /></div>}
+      </>}
     </div>
+    </>
   );
 }

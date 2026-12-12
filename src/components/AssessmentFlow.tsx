@@ -231,7 +231,7 @@ export function AssessmentFlow() {
                 } else {
                   setStarted(true);
                 }
-              } catch (e) {
+              } catch {
                 setStarted(true);
               } finally {
                 setIsCheckingActive(false);

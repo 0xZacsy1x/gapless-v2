@@ -410,8 +410,9 @@ export async function getOrCreateReportContent(params: {
   assessmentId: string;
   userId: string;
   forceRegenerate?: boolean;
+  persist?: boolean;
 }): Promise<ComprehensiveReportData> {
-  const { assessmentId, userId, forceRegenerate } = params;
+  const { assessmentId, userId, forceRegenerate, persist = true } = params;
 
   // 1. Ambil data asesmen
   const assessmentRow = await db.query.assessmentResults.findFirst({
@@ -451,7 +452,7 @@ export async function getOrCreateReportContent(params: {
 
     if (existing && isCompleteReportRecord(existing)) {
       // Reconstruct comprehensive data dari DB
-      return buildReportDataFromDb({
+      const report = buildReportDataFromDb({
         existingRecord: existing,
         careerProfile,
         careerTitle,
@@ -461,6 +462,7 @@ export async function getOrCreateReportContent(params: {
         userName,
         userEmail,
       });
+      return persist ? report : { ...report, reportNumber: 'SIMULASI-PREVIEW' };
     }
   }
 
@@ -482,45 +484,59 @@ export async function getOrCreateReportContent(params: {
     dominantTrait,
   });
 
-  const reportNumber = generateReportNumber();
-
-  // Simpan atau update ke Neon DB (report_contents)
-  const existingRow = await db.query.reportContents.findFirst({
-    where: and(
-      eq(reportContents.assessmentResultId, assessmentId),
-      eq(reportContents.userId, userId)
-    ),
-  });
+  const reportNumber = persist ? generateReportNumber() : 'SIMULASI-PREVIEW';
 
   let saved: typeof reportContents.$inferSelect;
 
-  if (existingRow) {
-    const [updated] = await db
-      .update(reportContents)
-      .set({
-        careerSlug,
-        aiSkillInterpretations: aiResult.aiSkillInterpretations,
-        aiActionPlan306090: aiResult.aiActionPlan306090,
-        generatedAt: new Date(),
-        isStale: false,
-      })
-      .where(eq(reportContents.id, existingRow.id))
-      .returning();
-    saved = updated;
+  if (!persist) {
+    saved = {
+      id: `sim-${assessmentId}`,
+      assessmentResultId: assessmentId,
+      userId,
+      careerSlug,
+      reportNumber,
+      aiSkillInterpretations: aiResult.aiSkillInterpretations,
+      aiActionPlan306090: aiResult.aiActionPlan306090,
+      generatedAt: new Date(),
+      isStale: false,
+    };
   } else {
-    const [inserted] = await db
-      .insert(reportContents)
-      .values({
-        assessmentResultId: assessmentId,
-        userId,
-        careerSlug,
-        reportNumber,
-        aiSkillInterpretations: aiResult.aiSkillInterpretations,
-        aiActionPlan306090: aiResult.aiActionPlan306090,
-        isStale: false,
-      })
-      .returning();
-    saved = inserted;
+    // Simpan atau update ke Neon DB (report_contents)
+    const existingRow = await db.query.reportContents.findFirst({
+      where: and(
+        eq(reportContents.assessmentResultId, assessmentId),
+        eq(reportContents.userId, userId)
+      ),
+    });
+
+    if (existingRow) {
+      const [updated] = await db
+        .update(reportContents)
+        .set({
+          careerSlug,
+          aiSkillInterpretations: aiResult.aiSkillInterpretations,
+          aiActionPlan306090: aiResult.aiActionPlan306090,
+          generatedAt: new Date(),
+          isStale: false,
+        })
+        .where(eq(reportContents.id, existingRow.id))
+        .returning();
+      saved = updated;
+    } else {
+      const [inserted] = await db
+        .insert(reportContents)
+        .values({
+          assessmentResultId: assessmentId,
+          userId,
+          careerSlug,
+          reportNumber,
+          aiSkillInterpretations: aiResult.aiSkillInterpretations,
+          aiActionPlan306090: aiResult.aiActionPlan306090,
+          isStale: false,
+        })
+        .returning();
+      saved = inserted;
+    }
   }
 
   return buildReportDataFromDb({

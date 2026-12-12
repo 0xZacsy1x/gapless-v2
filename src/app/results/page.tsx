@@ -44,7 +44,6 @@ export default async function ResultsPage() {
     dominantTrait: r.dominantTrait || '',
     selectedCareer: r.selectedCareer,
     quizType: r.quizType,
-    traitScores: r.traitScores
   }));
 
   const belumTahu = parsedResults.find(r => r.quizType === 'belum_tahu_minat') as ResultType;

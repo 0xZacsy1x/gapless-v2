@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo, useRef } from 'react';
+import type { ReactNode } from 'react';
 import Image from 'next/image';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
@@ -23,9 +24,11 @@ interface Props {
   // Optional key traits from AI insight, if any
   keyTraits?: string[];
   hideTitle?: boolean;
+  isPreviewMode?: boolean;
+  feedback?: ReactNode;
 }
 
-export function ArchetypeReasoningBlock({ dominantTrait, traitScores, keyTraits, hideTitle }: Props) {
+export function ArchetypeReasoningBlock({ dominantTrait, traitScores, keyTraits, hideTitle, isPreviewMode = false, feedback }: Props) {
   const [chartReady, setChartReady] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const radarRef = useRef<HTMLDivElement>(null);
@@ -139,13 +142,13 @@ export function ArchetypeReasoningBlock({ dominantTrait, traitScores, keyTraits,
             >
               <Star size={14} style={{ color: meta.color }} />
               <span className="text-xs font-semibold" style={{ color: meta.color }}>
-                Hasilmu Sudah Siap
+                {isPreviewMode ? 'MODE SIMULASI — belum dibayar' : 'Hasilmu Sudah Siap'}
               </span>
             </div>
-            <h2 className="text-4xl md:text-5xl font-bold text-slate-900 mb-3">
+            <h1 className="text-4xl md:text-5xl font-bold text-slate-900 mb-3">
               Kamu Adalah{' '}
               <span style={{ color: meta.color }}>{dominantTrait}</span>
-            </h2>
+            </h1>
             <p className="text-lg text-gray-500 max-w-xl mx-auto leading-relaxed mb-6">
               {meta.description}
             </p>
@@ -316,6 +319,7 @@ export function ArchetypeReasoningBlock({ dominantTrait, traitScores, keyTraits,
           )}
         </div>
       </div>
+      {feedback && <div className="mt-8">{feedback}</div>}
     </div>
   );
 }

@@ -1,0 +1,4 @@
+ALTER TABLE "user_purchases" ADD COLUMN "assessment_result_id" text;--> statement-breakpoint
+ALTER TABLE "user_purchases" ADD COLUMN "payment_verified_at" timestamp;--> statement-breakpoint
+ALTER TABLE "user_purchases" ADD CONSTRAINT "user_purchases_assessment_result_id_assessment_results_id_fk" FOREIGN KEY ("assessment_result_id") REFERENCES "public"."assessment_results"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "user_purchases_verified_report_unique" ON "user_purchases" USING btree ("user_id","product_key","assessment_result_id") WHERE "user_purchases"."product_key" IN ('interest_analysis', 'skill_gap_report') AND "user_purchases"."payment_verified_at" IS NOT NULL AND "user_purchases"."is_active" = true;

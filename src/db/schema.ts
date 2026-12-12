@@ -13,7 +13,7 @@ import {
   index,
   check,
 } from "drizzle-orm/pg-core";
-import { relations, eq } from "drizzle-orm";
+import { relations } from "drizzle-orm";
 import type { AdapterAccount } from "@auth/core/adapters";
 
 // ──────────────────────────────────────────────
@@ -165,12 +165,119 @@ export const roadmapProgress = pgTable("roadmap_progress", {
     .on(t.userId, t.careerSlug),
 }));
 
+export const assessmentResultFeedback = pgTable("assessment_result_feedback", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  assessmentResultId: text("assessment_result_id")
+    .notNull()
+    .references(() => assessmentResults.id, { onDelete: "cascade" }),
+  assessmentType: text("assessment_type").notNull(), // 'interest' | 'skill_gap'
+  questionnaireVersion: integer("questionnaire_version").notNull(),
+  assessmentVersion: text("assessment_version"), // null: hasil lama belum punya versi
+  rating: integer("rating").notNull(),
+  reasons: text("reasons").array().notNull(),
+  otherText: text("other_text"),
+  userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+  anonymousSessionId: varchar("anonymous_session_id", { length: 36 }),
+  accessContext: text("access_context").notNull(), // 'free_preview' | 'paid_report' | 'dev_preview'
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
+}, (t) => ({
+  ownerCheck: check(
+    "assessment_feedback_exactly_one_owner",
+    sql`(${t.userId} IS NOT NULL) <> (${t.anonymousSessionId} IS NOT NULL)`
+  ),
+  typeCheck: check("assessment_feedback_type_check", sql`${t.assessmentType} IN ('interest', 'skill_gap')`),
+  ratingCheck: check("assessment_feedback_rating_check", sql`${t.rating} BETWEEN 1 AND 6`),
+  accessContextCheck: check(
+    "assessment_feedback_access_context_check",
+    sql`${t.accessContext} IN ('free_preview', 'paid_report', 'dev_preview')`
+  ),
+  resultIdx: index("assessment_feedback_result_idx").on(t.assessmentResultId),
+  userIdx: index("assessment_feedback_user_idx").on(t.userId),
+  anonymousSessionIdx: index("assessment_feedback_anonymous_session_idx").on(t.anonymousSessionId),
+  userUnique: uniqueIndex("assessment_feedback_user_unique")
+    .on(t.userId, t.assessmentResultId, t.assessmentType, t.questionnaireVersion)
+    .where(sql`${t.userId} IS NOT NULL`),
+  anonymousUnique: uniqueIndex("assessment_feedback_anonymous_unique")
+    .on(t.anonymousSessionId, t.assessmentResultId, t.assessmentType, t.questionnaireVersion)
+    .where(sql`${t.anonymousSessionId} IS NOT NULL`),
+}));
+
 export const assessmentResultsRelations = relations(
   assessmentResults,
-  ({ one }) => ({
+  ({ one, many }) => ({
     user: one(users, {
       fields: [assessmentResults.userId],
       references: [users.id],
+    }),
+    feedback: many(assessmentResultFeedback),
+  })
+);
+
+export const assessmentResultFeedbackRelations = relations(
+  assessmentResultFeedback,
+  ({ one }) => ({
+    assessmentResult: one(assessmentResults, {
+      fields: [assessmentResultFeedback.assessmentResultId],
+      references: [assessmentResults.id],
+    }),
+    user: one(users, {
+      fields: [assessmentResultFeedback.userId],
+      references: [users.id],
+    }),
+  })
+);
+
+// ──────────────────────────────────────────────
+// SURVEI AWAL (Sebelum asesmen, terpisah dari skor)
+// ──────────────────────────────────────────────
+
+export const initialSurveyResponses = pgTable("initial_survey_responses", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+  anonymousSessionId: varchar("anonymous_session_id", { length: 36 }),
+  quizType: text("quiz_type").default("belum_tahu_minat").notNull(),
+  surveyVersion: integer("survey_version").default(1).notNull(),
+  status: text("status").default("draft").notNull(), // 'draft' | 'completed'
+  currentStep: integer("current_step").default(1).notNull(),
+  semesterGroup: text("semester_group"),
+  majorGroup: text("major_group"),
+  majorOther: text("major_other"),
+  careerCertainty: text("career_certainty"),
+  workReadiness: text("work_readiness"),
+  nearTermGoal: text("near_term_goal"),
+  goalOther: text("goal_other"),
+  weeklyLearningTime: text("weekly_learning_time"),
+  startedAt: timestamp("started_at", { mode: "date" }).defaultNow().notNull(),
+  completedAt: timestamp("completed_at", { mode: "date" }),
+  assessmentResultId: text("assessment_result_id").references(() => assessmentResults.id, { onDelete: "set null" }),
+}, (t) => ({
+  ownerCheck: check(
+    "initial_survey_exactly_one_owner",
+    sql`(${t.userId} IS NOT NULL) <> (${t.anonymousSessionId} IS NOT NULL)`
+  ),
+  statusCheck: check("initial_survey_status_check", sql`${t.status} IN ('draft', 'completed')`),
+  userIdx: index("initial_survey_user_idx").on(t.userId),
+  anonymousSessionIdx: index("initial_survey_anonymous_session_idx").on(t.anonymousSessionId),
+  assessmentResultIdx: index("initial_survey_assessment_result_idx").on(t.assessmentResultId),
+  draftUserUnique: uniqueIndex("initial_survey_draft_user_unique")
+    .on(t.userId, t.quizType)
+    .where(sql`${t.status} = 'draft' AND ${t.userId} IS NOT NULL`),
+  draftAnonymousUnique: uniqueIndex("initial_survey_draft_anonymous_unique")
+    .on(t.anonymousSessionId, t.quizType)
+    .where(sql`${t.status} = 'draft' AND ${t.anonymousSessionId} IS NOT NULL`),
+}));
+
+export const initialSurveyResponsesRelations = relations(
+  initialSurveyResponses,
+  ({ one }) => ({
+    user: one(users, {
+      fields: [initialSurveyResponses.userId],
+      references: [users.id],
+    }),
+    assessmentResult: one(assessmentResults, {
+      fields: [initialSurveyResponses.assessmentResultId],
+      references: [assessmentResults.id],
     }),
   })
 );
@@ -468,7 +575,7 @@ export const affiliateClicksRelations = relations(affiliateClicks, ({ one }) => 
 // ──────────────────────────────────────────────
 
 export const products = pgTable("products", {
-  key: text("key").primaryKey(), // 'pro_monthly' | 'gap_report'
+  key: text("key").primaryKey(), // 'pro_monthly' | 'interest_analysis' | 'skill_gap_report'
   name: text("name").notNull(),
   type: text("type").notNull().default("subscription"), // 'subscription' | 'one_time'
   price: integer("price").notNull(),
@@ -485,16 +592,22 @@ export const products = pgTable("products", {
 export const userPurchases = pgTable("user_purchases", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  productKey: text("product_key").notNull(), // 'pro_monthly' | 'gap_report'
+  productKey: text("product_key").notNull(), // 'pro_monthly' | 'interest_analysis' | 'skill_gap_report'
   careerSlug: text("career_slug"),           // Nullable jika produk global (Pro), terisi jika per-career
+  assessmentResultId: text("assessment_result_id").references(() => assessmentResults.id, { onDelete: "cascade" }),
   amount: integer("amount").notNull(),
   periodStart: timestamp("period_start", { mode: "date" }),
   periodEnd: timestamp("period_end", { mode: "date" }), // Masa aktif langganan Pro
   isActive: boolean("is_active").default(true).notNull(),
   isMockPayment: boolean("is_mock_payment").default(true).notNull(),
+  paymentVerifiedAt: timestamp("payment_verified_at", { mode: "date" }),
   purchasedAt: timestamp("purchased_at", { mode: "date" }).defaultNow().notNull(),
   metadata: jsonb("metadata"),
-});
+}, (t) => ({
+  verifiedReportUnique: uniqueIndex("user_purchases_verified_report_unique")
+    .on(t.userId, t.productKey, t.assessmentResultId)
+    .where(sql`${t.productKey} IN ('interest_analysis', 'skill_gap_report') AND ${t.paymentVerifiedAt} IS NOT NULL AND ${t.isActive} = true`),
+}));
 
 export const userPurchasesRelations = relations(userPurchases, ({ one }) => ({
   user: one(users, { fields: [userPurchases.userId], references: [users.id] }),

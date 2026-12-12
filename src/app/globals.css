@@ -60,6 +60,28 @@
   }
 }
 
+/* Survei awal: transisi masuk singkat, tanpa efek dekoratif */
+.survey-backdrop-enter {
+  animation: survey-backdrop-in 160ms ease-out;
+}
+.survey-dialog-enter {
+  animation: survey-dialog-in 180ms ease-out;
+}
+@keyframes survey-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes survey-dialog-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .survey-backdrop-enter,
+  .survey-dialog-enter {
+    animation: none;
+  }
+}
+
 :root {
   --font-inter: var(--font-inter, "Inter", sans-serif);
   --color-primary: #0066FF;
@@ -408,11 +430,26 @@ body {
   transform: scale(0.97) !important;
 }
 
+.btn-primary.checkout-simulating:disabled {
+  opacity: 1;
+}
+
+@keyframes checkout-status-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.checkout-status-enter {
+  animation: checkout-status-enter 320ms var(--ease-out) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .btn-press,
   .reveal,
-  .reveal-child {
+  .reveal-child,
+  .checkout-status-enter {
     transition: none !important;
+    animation: none !important;
     transform: none !important;
   }
 }

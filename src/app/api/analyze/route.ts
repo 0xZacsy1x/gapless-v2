@@ -1,23 +1,21 @@
-import { createGroq } from '@ai-sdk/groq';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { generateObject } from 'ai';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { auth } from '@/auth';
 import { checkRateLimit } from '@/lib/rateLimit';
+import { db } from '@/db';
+import { assessmentResults } from '@/db/schema';
+import { and, eq } from 'drizzle-orm';
+import { hasReportEntitlement } from '@/lib/payment_service';
 
 
 
 // 1. Inisialisasi KEDUA Provider
-const groq = createGroq({ apiKey: process.env.GROQ_API_KEY || '' });
 const google = createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY || '' });
 
 // 2. Definisi Skema Zod Input & Output
-const RequestSchema = z.object({
-  answers: z.record(z.string().or(z.number()), z.number()).refine(obj => Object.keys(obj).length > 0, "Answers tidak boleh kosong"),
-  traitScores: z.record(z.string(), z.number().min(0).max(60)).refine(obj => Object.keys(obj).length > 0, "Trait scores tidak boleh kosong"),
-  dominantTrait: z.enum(['The Thinker', 'The Creator', 'The Connector', 'The Builder'])
-});
+const RequestSchema = z.object({ assessmentId: z.uuid() });
 
 const AIInsightSchema = z.object({
   personality_summary: z.string().describe("Paragraf 2-3 kalimat yang sangat menarik mendeskripsikan kepribadian, gaya kerja, dan energi mereka (dalam Bahasa Indonesia)."),
@@ -75,7 +73,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Bad Request', details: validationResult.error.format() }, { status: 400 });
     }
     
-    const { answers, traitScores, dominantTrait } = validationResult.data;
+    const assessment = await db.query.assessmentResults.findFirst({
+      where: and(eq(assessmentResults.id, validationResult.data.assessmentId), eq(assessmentResults.userId, session.user.id)),
+    });
+    if (!assessment) return NextResponse.json({ error: 'Asesmen tidak ditemukan.' }, { status: 404 });
+    if (!await hasReportEntitlement(session.user.id, assessment.id, 'interest_analysis')) {
+      return NextResponse.json({ error: 'Analisis lengkap hasil asesmen minat terkunci.' }, { status: 402 });
+    }
+    const answers = assessment.rawAnswers as Record<string, number>;
+    const traitScores = assessment.traitScores as Record<string, number>;
+    const dominantTrait = assessment.dominantTrait;
 
     const answerSummary = Object.entries(answers)
       .map(([qId, optIdx]) => `Q${parseInt(qId)}: option ${['A', 'B', 'C', 'D'][optIdx]}`)
@@ -117,8 +124,8 @@ Berikan hasil analisis sepenuhnya menggunakan Bahasa Indonesia yang profesional,
       } else {
         throw new Error('GEMINI_API_KEY missing');
       }
-    } catch (primaryErr: any) {
-      console.warn('⚠️ Gemini 3.8 Flash terkendala, mencoba fallback ke Gemini 3.5 Flash Lite...', primaryErr?.message);
+    } catch (primaryErr: unknown) {
+      console.warn('Gemini utama terkendala, mencoba fallback:', primaryErr instanceof Error ? primaryErr.message : String(primaryErr));
       try {
         if (process.env.GEMINI_API_KEY) {
           const liteResult = await generateObject({
@@ -135,8 +142,8 @@ Berikan hasil analisis sepenuhnya menggunakan Bahasa Indonesia yang profesional,
         } else {
           throw new Error('GEMINI_API_KEY missing');
         }
-      } catch (liteErr: any) {
-        console.warn('⚠️ Semua LLM API terkendala, menggunakan analisis kepribadian terstruktur...', liteErr?.message);
+      } catch (liteErr: unknown) {
+        console.warn('Gemini fallback terkendala:', liteErr instanceof Error ? liteErr.message : String(liteErr));
         object = {
           personality_summary: `Kamu memiliki pola kepribadian dominan ${dominantTrait} dengan kombinasi cara berpikir analitis dan fokus pada dampak nyata.`,
           reasoning: `Berdasarkan jawaban asesmenmu, kamu menunjukkan kecenderungan kuat pada aspek ${dominantTrait}. Kamu merasa paling nyaman dalam lingkungan yang memberikan kejelasan peran dan ruang untuk berkembang.`,

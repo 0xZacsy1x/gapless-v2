@@ -1,6 +1,6 @@
 import { db } from '@/db';
-import { userPurchases, users } from '@/db/schema';
-import { eq, and, gt, desc } from 'drizzle-orm';
+import { assessmentResults, userPurchases, users } from '@/db/schema';
+import { eq, and, gt, desc, isNotNull } from 'drizzle-orm';
 
 export interface ProductItem {
   key: string;
@@ -9,6 +9,7 @@ export interface ProductItem {
   price: number;
   priceFormatted: string;
   priceWithCurrency: string;
+  referencePrice?: number;
   description: string;
 }
 
@@ -22,14 +23,25 @@ export const PRODUCTS_CONFIG: Record<string, ProductItem> = {
     priceWithCurrency: 'Rp 29.000/bulan',
     description: 'Akses penuh fitur Pro: re-assessment berkala, prioritas perbaikan, roadmap 4 minggu, rekomendasi kegiatan lengkap, dan misi bulanan.',
   },
-  gap_report: {
-    key: 'gap_report',
-    name: 'Laporan Gap Mendalam',
+  interest_analysis: {
+    key: 'interest_analysis',
+    name: 'Analisis Lengkap Hasil Asesmen Minat',
     type: 'one_time',
     price: 9900,
     priceFormatted: '9.900',
-    priceWithCurrency: 'Rp 9.900/karier',
-    description: 'Buka grafik radar interaktif, narasi kesenjangan AI lengkap, prioritas perbaikan, dan unduh laporan resmi format PDF.',
+    priceWithCurrency: 'Rp9.900',
+    referencePrice: 39000,
+    description: 'Analisis archetype dan rincian trait untuk satu hasil asesmen minat.',
+  },
+  skill_gap_report: {
+    key: 'skill_gap_report',
+    name: 'Laporan Skill Gap Mendalam',
+    type: 'one_time',
+    price: 14900,
+    priceFormatted: '14.900',
+    priceWithCurrency: 'Rp14.900',
+    referencePrice: 149000,
+    description: 'Rincian penguasaan skill, perbandingan target industri, dan laporan lengkap untuk satu hasil asesmen.',
   },
 };
 
@@ -92,29 +104,29 @@ export async function getProSubscription(userId?: string | null) {
 }
 
 /**
- * Pengecekan server-side apakah user memiliki Laporan Gap untuk career path tertentu
+ * Laporan sekali bayar hanya terbuka untuk pembelian terverifikasi pada hasil milik user.
  */
-export async function hasGapReport(
+export type ReportProductKey = 'interest_analysis' | 'skill_gap_report';
+
+export async function hasReportEntitlement(
   userId?: string | null,
-  careerSlug?: string | null
+  assessmentResultId?: string | null,
+  productKey?: ReportProductKey
 ): Promise<boolean> {
-  if (!userId) return false;
-
-  // 1. User dengan akun Gapless Pro aktif otomatis berhak mengakses semua Laporan Gap & Radar Chart!
-  const isPro = await hasActivePro(userId);
-  if (isPro) return true;
-
-  if (!careerSlug) return false;
-
-  // 2. Cek pembelian one-time a la carte per career_slug
+  if (!userId || !assessmentResultId || !productKey) return false;
   const result = await db
     .select({ id: userPurchases.id })
     .from(userPurchases)
+    .innerJoin(assessmentResults, eq(userPurchases.assessmentResultId, assessmentResults.id))
     .where(
       and(
         eq(userPurchases.userId, userId),
-        eq(userPurchases.productKey, 'gap_report'),
-        eq(userPurchases.careerSlug, careerSlug)
+        eq(assessmentResults.userId, userId),
+        eq(userPurchases.assessmentResultId, assessmentResultId),
+        eq(userPurchases.productKey, productKey),
+        eq(userPurchases.isActive, true),
+        eq(userPurchases.isMockPayment, false),
+        isNotNull(userPurchases.paymentVerifiedAt)
       )
     )
     .limit(1);
