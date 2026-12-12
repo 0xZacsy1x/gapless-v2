@@ -4,7 +4,7 @@ import { subscribeProMock } from '@/lib/payment_service';
 import { z } from 'zod';
 
 const purchaseSchema = z.object({
-  productKey: z.enum(['pro_monthly', 'gap_report']).default('gap_report'),
+  productKey: z.enum(['pro_monthly', 'interest_analysis', 'skill_gap_report']),
   careerSlug: z.string().optional(),
 });
 
@@ -41,9 +41,9 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    if (productKey === 'gap_report') {
+    if (productKey === 'interest_analysis' || productKey === 'skill_gap_report') {
       return NextResponse.json(
-        { error: 'Pembayaran laporan Skill Gap belum tersedia.' },
+        { error: 'Pembayaran laporan belum tersedia.' },
         { status: 503 }
       );
     }

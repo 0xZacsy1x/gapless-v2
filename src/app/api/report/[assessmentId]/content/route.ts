@@ -3,8 +3,7 @@ import { auth } from '@/auth';
 import { db } from '@/db';
 import { assessmentResults } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
-import { hasGapReport } from '@/lib/payment_service';
-import { findCareerProfile } from '@/data/gaplessData';
+import { hasReportEntitlement } from '@/lib/payment_service';
 import { getOrCreateReportContent } from '@/lib/report_generator';
 
 export async function GET(
@@ -31,17 +30,13 @@ export async function GET(
       return NextResponse.json({ error: 'Asesmen tidak ditemukan atau akses ditolak' }, { status: 404 });
     }
 
-    const careerTitle = assessment.selectedCareer || 'General Career';
-    const careerProfile = findCareerProfile(assessment.careerSlug || careerTitle);
-    const careerSlug = assessment.careerSlug || careerProfile?.id || careerTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-
     // 2. Cek status pembelian Laporan Gap
-    const isPurchased = await hasGapReport(session.user.id, careerSlug);
+    const isPurchased = await hasReportEntitlement(session.user.id, assessment.id, 'skill_gap_report');
     if (!isPurchased) {
       return NextResponse.json(
         {
           error: 'Payment Required',
-          message: 'Laporan Analisis Kesiapan Karier Komprehensif memerlukan pembelian Rp9.900.',
+          message: 'Laporan Skill Gap Mendalam memerlukan pembelian.',
         },
         { status: 403 }
       );
@@ -61,10 +56,10 @@ export async function GET(
       success: true,
       report: reportData,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error fetching report content:', error);
     return NextResponse.json(
-      { error: error?.message || 'Gagal memuat konten laporan' },
+      { error: error instanceof Error ? error.message : 'Gagal memuat konten laporan' },
       { status: 500 }
     );
   }

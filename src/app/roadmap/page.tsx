@@ -11,14 +11,13 @@ export const metadata: Metadata = {
   },
 };
 
-import { hasActivePro } from '@/lib/payment_service';
+import { hasActivePro, hasReportEntitlement } from '@/lib/payment_service';
 import { redirect } from 'next/navigation';
 import { auth } from '@/auth';
 import { db } from '@/db';
 import { assessmentResults, roadmapProgress } from '@/db/schema';
 import { desc, eq, isNotNull, and } from 'drizzle-orm';
-import Link from 'next/link';
-import { Compass, Target, Map, Plus } from 'lucide-react';
+import { Map } from 'lucide-react';
 import { RouteSelectionCards } from '@/components/RouteSelectionCards';
 import { Navbar } from '@/components/Navbar';
 import RoadmapClient from './RoadmapClient';
@@ -88,10 +87,14 @@ export default async function RoadmapPage({ searchParams }: RoadmapPageProps) {
   }
 
   const userTier = isPro ? 'Pro' : 'Free';
+  const historyWithAccess = await Promise.all(history.map(async (item) => {
+    const hasSkillGapReport = await hasReportEntitlement(session.user.id, item.id, 'skill_gap_report');
+    return { ...item, skillRatings: hasSkillGapReport ? item.skillRatings : null, hasSkillGapReport };
+  }));
 
   return (
     <RoadmapClient 
-      history={history} 
+      history={historyWithAccess}
       initialAssessmentId={assessmentId} 
       serverUserTier={userTier} 
       serverIsPro={isPro} 

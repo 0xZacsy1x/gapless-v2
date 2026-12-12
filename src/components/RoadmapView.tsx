@@ -22,17 +22,18 @@ export interface RoadmapViewProps {
     skillRatings?: Record<string, number>;
   };
   isPro?: boolean;
+  hasSkillGapReport?: boolean;
 }
 
 import { useRouter } from 'next/navigation';
 
-export function RoadmapView({ overrideData, isPro: propIsPro }: RoadmapViewProps = {}) {
+export function RoadmapView({ overrideData, isPro: propIsPro, hasSkillGapReport = false }: RoadmapViewProps = {}) {
   const context = useGaplessContext();
   const selectedCareer = overrideData?.selectedCareer || context.selectedCareer;
   const roadmapWithProgress = overrideData?.roadmapWithProgress || context.roadmapWithProgress;
-  const skillRatings = overrideData?.skillRatings || context.skillRatings || {};
+  const skillRatings = hasSkillGapReport ? (overrideData?.skillRatings || context.skillRatings || {}) : {};
   const resetProgress = context.resetProgress;
-  const { session, status } = useAuthGuard();
+  const { status } = useAuthGuard();
   const router = useRouter();
   const [isResetting, setIsResetting] = useState(false);
   const [confirmAction, setConfirmAction] = useState<(() => void) | null>(null);
@@ -63,6 +64,7 @@ export function RoadmapView({ overrideData, isPro: propIsPro }: RoadmapViewProps
 
   useEffect(() => {
     if (confirmAction) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsConfirmRendered(true);
     } else if (isConfirmRendered && confirmBackdropRef.current && confirmCardRef.current) {
       gsap.killTweensOf([confirmBackdropRef.current, confirmCardRef.current]);
@@ -79,7 +81,7 @@ export function RoadmapView({ overrideData, isPro: propIsPro }: RoadmapViewProps
         onComplete: () => setIsConfirmRendered(false),
       });
     }
-  }, [confirmAction]);
+  }, [confirmAction, isConfirmRendered]);
 
   useGSAP(() => {
     if (isConfirmRendered && confirmAction && confirmBackdropRef.current && confirmCardRef.current) {
@@ -99,6 +101,7 @@ export function RoadmapView({ overrideData, isPro: propIsPro }: RoadmapViewProps
 
   useEffect(() => {
     if (alertMessage) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsAlertRendered(true);
     } else if (isAlertRendered && alertBackdropRef.current && alertCardRef.current) {
       gsap.killTweensOf([alertBackdropRef.current, alertCardRef.current]);
@@ -115,7 +118,7 @@ export function RoadmapView({ overrideData, isPro: propIsPro }: RoadmapViewProps
         onComplete: () => setIsAlertRendered(false),
       });
     }
-  }, [alertMessage]);
+  }, [alertMessage, isAlertRendered]);
 
   useGSAP(() => {
     if (isAlertRendered && alertMessage && alertBackdropRef.current && alertCardRef.current) {
@@ -186,7 +189,6 @@ export function RoadmapView({ overrideData, isPro: propIsPro }: RoadmapViewProps
 
   if (!selectedCareer) return null;
 
-  const userTier = (session?.user as { tier?: string })?.tier || 'Free';
   const isPro = Boolean(propIsPro);
 
 
@@ -334,7 +336,7 @@ export function RoadmapView({ overrideData, isPro: propIsPro }: RoadmapViewProps
 
                   {/* Modules */}
                   <div className="space-y-3">
-                    {phase.modules.map((mod, modIdx) => {
+                    {phase.modules.map((mod) => {
                       const isModuleCompleted = phase.completedModules.includes(mod);
                       const isAvailable = !isPhaseLocked && !isModuleCompleted && isPreviousCompleted;
                       const isLockedSeq = !isModuleCompleted && !isAvailable;
@@ -448,14 +450,17 @@ export function RoadmapView({ overrideData, isPro: propIsPro }: RoadmapViewProps
                         </p>
                       </div>
 
-                      <SkillReadinessCard
+                      {hasSkillGapReport ? <SkillReadinessCard
                         career={selectedCareer}
                         skillRatings={skillRatings}
                         completedModulesCount={completedModules}
                         totalModulesCount={totalModules}
                         assessmentId={overrideData?.id || context.currentAssessmentId || undefined}
-                        isPurchased={isPro}
-                      />
+                        isPurchased={hasSkillGapReport}
+                      /> : <div className="border border-blue-tint-bd bg-blue-tint p-5 text-sm text-ink-body">
+                        Rincian kesiapan dan perbandingan skill tersedia di Laporan Skill Gap Mendalam.
+                        <Link href={overrideData?.id ? `/app/checkout?assessmentId=${overrideData.id}&product=skill_gap_report` : '/results'} className="btn-press mt-3 inline-flex min-h-11 items-center bg-brand-primary px-4 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary active:scale-[0.97]">Lihat Laporan Skill Gap Mendalam</Link>
+                      </div>}
                     </div>
                   )}
                 </div>

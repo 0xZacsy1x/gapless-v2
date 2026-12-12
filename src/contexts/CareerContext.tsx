@@ -12,6 +12,10 @@ import {
   SetStateAction,
 } from 'react';
 import { useAuthGuard } from '@/hooks/useAuthGuard';
+import {
+  clearCompletedSurveyResponseId,
+  getCompletedSurveyResponseId,
+} from '@/lib/initial-survey-client';
 
 import {
   type Trait,
@@ -571,6 +575,7 @@ export function GaplessProvider({ children }: { children: ReactNode }) {
       selectedCareer: selectedCareer?.title || null,
       skillRatings: Object.keys(finalSkillRatings).length > 0 ? finalSkillRatings : null,
       quizType,
+      surveyResponseId: getCompletedSurveyResponseId(quizType),
     };
 
     const res = await fetch('/api/assessment/sync', {
@@ -580,6 +585,7 @@ export function GaplessProvider({ children }: { children: ReactNode }) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Gagal menyimpan hasil asesmen');
+    clearCompletedSurveyResponseId(quizType);
     if (data.result?.id && !currentAssessmentId) setCurrentAssessmentId(data.result.id);
     return data.result?.id || currentAssessmentId || undefined;
   }, [answers, traitScores, dominantTrait, selectedCareer, skillRatings, currentAssessmentId, quizType]);

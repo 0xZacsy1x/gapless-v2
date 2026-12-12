@@ -20,6 +20,7 @@ interface AnalysisResultBlockProps {
   isLoadingGapAi: boolean;
   gapInsight: GapInsight | null;
   isPurchased?: boolean;
+  isPreviewMode?: boolean;
   freeSummary?: FreeSummary | null;
   careerName?: string;
   assessmentId?: string;
@@ -35,6 +36,7 @@ export function AnalysisResultBlock({
   isLoadingGapAi,
   gapInsight,
   isPurchased = true,
+  isPreviewMode = false,
   freeSummary,
   careerName = 'Target Karier',
   assessmentId,
@@ -43,7 +45,8 @@ export function AnalysisResultBlock({
   roadmapHref,
 }: AnalysisResultBlockProps) {
   const router = useRouter();
-  const checkoutHref = assessmentId ? `/app/checkout?assessmentId=${assessmentId}` : '/results';
+  const checkoutHref = assessmentId ? `/app/checkout?assessmentId=${assessmentId}&product=skill_gap_report` : '/results';
+  const reportPageHref = isPreviewMode ? `/dev/report/${assessmentId}` : `/report/${assessmentId}`;
 
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
@@ -60,7 +63,10 @@ export function AnalysisResultBlock({
 
     try {
       setIsDownloadingPdf(true);
-      const res = await fetch(`/api/report/${assessmentId}/pdf`);
+      const pdfUrl = isPreviewMode
+        ? `/api/dev/checkout-preview/report/${assessmentId}/pdf`
+        : `/api/report/${assessmentId}/pdf`;
+      const res = await fetch(pdfUrl);
       if (!res.ok) {
         throw new Error('Gagal mengunduh file PDF');
       }
@@ -69,7 +75,7 @@ export function AnalysisResultBlock({
       downloadBlobFile(blob, filename);
     } catch (err) {
       console.error(err);
-      window.open(`/report/${assessmentId}`, '_blank');
+      window.open(reportPageHref, '_blank');
     } finally {
       setIsDownloadingPdf(false);
     }
@@ -87,17 +93,27 @@ export function AnalysisResultBlock({
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2 mb-1">
-                <h4 className="font-bold text-zinc-900 text-sm tracking-tight">Dokumen Laporan Konsultasi 11 Halaman</h4>
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-emerald-200 bg-emerald-50 text-[11px] font-mono text-emerald-800 font-medium">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  Hard &amp; Soft Skill Terpadu
-                </span>
-                <span className="text-[11px] font-mono font-medium text-zinc-400">
-                  • Akses Terbuka
-                </span>
+                <h4 className="font-bold text-zinc-900 text-sm tracking-tight">Laporan Skill Gap Mendalam</h4>
+                {isPreviewMode ? (
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-blue-tint-bd bg-blue-tint text-[11px] font-showcase-mono text-blue-deep font-semibold">
+                    MODE SIMULASI — belum dibayar
+                  </span>
+                ) : (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-emerald-200 bg-emerald-50 text-[11px] font-mono text-emerald-800 font-medium">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      Hard &amp; Soft Skill Terpadu
+                    </span>
+                    <span className="text-[11px] font-mono font-medium text-zinc-400">
+                      • Akses Terbuka
+                    </span>
+                  </>
+                )}
               </div>
               <p className="text-xs text-zinc-600 leading-relaxed">
-                Satu dokumen konsultasi eksekutif siap diakses untuk <strong>{careerName}</strong> (mencakup evaluasi gap teknis, analisis 8 soft skill SJT, dan rencana aksi 30/60/90 hari).
+                {isPreviewMode
+                  ? <>Pratinjau dokumen konsultasi untuk <strong>{careerName}</strong> (mode simulasi lokal, belum dibayar).</>
+                  : <>Satu dokumen konsultasi eksekutif siap diakses untuk <strong>{careerName}</strong> (mencakup evaluasi gap teknis, analisis 8 soft skill SJT, dan rencana aksi 30/60/90 hari).</>}
               </p>
             </div>
           </div>
@@ -105,12 +121,12 @@ export function AnalysisResultBlock({
           <div className="flex items-center gap-2.5 shrink-0 self-start lg:self-auto flex-wrap sm:flex-nowrap">
             {assessmentId && (
               <Link
-                href={`/report/${assessmentId}`}
+                href={reportPageHref}
                 target="_blank"
                 className="px-3.5 py-2 rounded-xl bg-white hover:bg-zinc-50 text-zinc-700 border border-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 shadow-2xs transition-colors shrink-0 btn-press"
               >
                 <FileText className="w-3.5 h-3.5 text-blue-600" />
-                <span>Buka Dokumen</span>
+                <span>{isPreviewMode ? 'Buka Pratinjau Dokumen' : 'Buka Dokumen'}</span>
                 <ExternalLink className="w-3 h-3 text-zinc-400" />
               </Link>
             )}
@@ -142,10 +158,7 @@ export function AnalysisResultBlock({
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2 mb-1">
-                <h4 className="font-bold text-zinc-900 text-sm tracking-tight">Dokumen Laporan Konsultasi 11 Halaman (Hard &amp; Soft Skill)</h4>
-                <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-zinc-100 text-zinc-800 border border-zinc-200">
-                  Rp 9.900
-                </span>
+                <h4 className="font-bold text-zinc-900 text-sm tracking-tight">Laporan Skill Gap Mendalam</h4>
               </div>
               <p className="text-xs text-zinc-500 leading-relaxed">
                 Akses dokumen PDF formal lengkap: analisis gap mendalam AI, evaluasi 8 dimensi soft skill (SJT 40 skenario), dan panduan interview STAR Method untuk target karier <strong>{careerName}</strong>.
@@ -154,10 +167,10 @@ export function AnalysisResultBlock({
           </div>
           <Link
             href={checkoutHref}
-            className="min-h-11 px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-2xs transition-colors shrink-0 self-start lg:self-auto cursor-pointer btn-press"
+            className="min-h-11 px-4 py-2.5 rounded-xl bg-brand-primary hover:bg-brand-secondary text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors shrink-0 self-start lg:self-auto cursor-pointer btn-press"
           >
             <Lock className="w-3.5 h-3.5 text-amber-400" />
-            <span>Buka Laporan Lengkap (Rp 9.900)</span>
+            <span>Lihat Laporan Skill Gap Mendalam</span>
           </Link>
         </div>
       )}
@@ -239,9 +252,15 @@ export function AnalysisResultBlock({
                 <h2 className="text-xl font-bold text-slate-900">Analisis Kesenjangan AI</h2>
               </div>
               {isPurchased ? (
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  Resmi Terbuka
-                </span>
+                isPreviewMode ? (
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-blue-tint text-blue-deep border border-blue-tint-bd font-showcase-mono">
+                    Pratinjau Simulasi
+                  </span>
+                ) : (
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Resmi Terbuka
+                  </span>
+                )
               ) : (
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">
                   <Lock className="w-3 h-3 text-amber-600" /> Terkunci
@@ -310,7 +329,7 @@ export function AnalysisResultBlock({
                     className="btn-press min-h-11 px-5 py-2.5 rounded-xl bg-[#0066FF] hover:bg-[#0052cc] text-white text-xs font-semibold shadow-xs transition-colors flex items-center justify-center gap-1.5 mx-auto cursor-pointer"
                   >
                     <FileText className="w-3.5 h-3.5" />
-                    Buka Laporan Lengkap — Rp9.900
+                    Lihat Laporan Skill Gap Mendalam
                   </Link>
                 </div>
               </div>

@@ -5,8 +5,7 @@ import { auth } from '@/auth';
 import { db } from '@/db';
 import { assessmentResults } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
-import { hasGapReport } from '@/lib/payment_service';
-import { findCareerProfile } from '@/data/gaplessData';
+import { hasReportEntitlement } from '@/lib/payment_service';
 import { getOrCreateReportContent } from '@/lib/report_generator';
 import { PdfDocument } from '@/lib/pdf_document';
 
@@ -41,19 +40,13 @@ export async function GET(
     }
 
     const careerTitle = assessment.selectedCareer || 'General Career';
-    const careerProfile = findCareerProfile(assessment.careerSlug || careerTitle);
-    const careerSlug =
-      assessment.careerSlug ||
-      careerProfile?.id ||
-      careerTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-
-    // 2. Validasi pembayaran Laporan Gap (Rp9.900)
-    const isPurchased = await hasGapReport(session.user.id, careerSlug);
+    // 2. Validasi pembayaran Laporan Skill Gap Mendalam
+    const isPurchased = await hasReportEntitlement(session.user.id, assessment.id, 'skill_gap_report');
     if (!isPurchased) {
       return NextResponse.json(
         {
           error: 'Payment Required',
-          message: 'Laporan Analisis Kesiapan Karier Eksekutif memerlukan pembelian Rp9.900.',
+          message: 'Laporan Skill Gap Mendalam memerlukan pembelian.',
         },
         { status: 403 }
       );
@@ -71,6 +64,8 @@ export async function GET(
 
     // 4. Render ke PDF binary buffer via @react-pdf/renderer
     const pdfBuffer = await renderToBuffer(
+      // @react-pdf/renderer expects its own element type, while React 19 supplies a wider one.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       React.createElement(PdfDocument, { report: reportData }) as any
     );
 
@@ -88,10 +83,10 @@ export async function GET(
         'Cache-Control': 'private, no-cache, no-store, must-revalidate',
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error rendering PDF report:', error);
     return NextResponse.json(
-      { error: error?.message || 'Gagal membuat dokumen PDF laporan' },
+      { error: error instanceof Error ? error.message : 'Gagal membuat dokumen PDF laporan' },
       { status: 500 }
     );
   }

@@ -4,8 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import {
-  Check, Lock, ArrowRight, Crown, Shield, FileText,
-  HelpCircle, Calendar, Zap, CheckCircle2, Clock, X, AlertCircle
+  Check, Lock, ArrowRight, Crown, FileText, HelpCircle, X
 } from 'lucide-react';
 import { PLAN_CONFIG, PRODUCTS } from '@/config/plan';
 import Link from 'next/link';
@@ -48,6 +47,7 @@ export function PricingClient({ isLoggedIn, isPro: initialIsPro, periodEnd: init
 
   useEffect(() => {
     if (showProModal) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsProModalRendered(true);
     } else if (isProModalRendered && proModalBackdropRef.current && proModalCardRef.current) {
       gsap.killTweensOf([proModalBackdropRef.current, proModalCardRef.current]);
@@ -64,7 +64,7 @@ export function PricingClient({ isLoggedIn, isPro: initialIsPro, periodEnd: init
         onComplete: () => setIsProModalRendered(false),
       });
     }
-  }, [showProModal]);
+  }, [showProModal, isProModalRendered]);
 
   useGSAP(() => {
     if (isProModalRendered && showProModal && proModalBackdropRef.current && proModalCardRef.current) {
@@ -107,7 +107,7 @@ export function PricingClient({ isLoggedIn, isPro: initialIsPro, periodEnd: init
           if (update) {
             await update();
           }
-        } catch (_) {}
+        } catch {}
         router.refresh();
         setTimeout(() => {
           setShowProModal(false);
@@ -131,16 +131,16 @@ export function PricingClient({ isLoggedIn, isPro: initialIsPro, periodEnd: init
 
   const faqs = [
     {
-      q: 'Apa perbedaan Gapless Pro dan Laporan Gap Mendalam?',
-      a: 'Gapless Pro adalah paket langganan bulanan (Rp29.000/bulan) untuk membuka fitur akselerasi seperti re-assessment unlimited, kurikulum 4 fase lengkap, seluruh rekomendasi kegiatan & filter, serta misi berkala. Sedangkan Laporan Gap Mendalam (Rp9.900) adalah produk satu kali bayar per target karier untuk membuka analisis narasi kesenjangan AI personal mendalam, evaluasi 8 dimensi soft skills, rekomendasi aksi 30/60/90 hari, beserta dokumen PDF laporan resmi 11 halaman (grafik radar perbandingan dan ringkasan bar soft skill tetap dapat diakses gratis oleh semua pengguna).',
+      q: 'Apa perbedaan Gapless Pro dan laporan sekali bayar?',
+      a: 'Gapless Pro adalah langganan bulanan untuk fitur belajar lanjutan. Analisis Lengkap Hasil Asesmen Minat membuka rincian trait pada satu hasil asesmen. Laporan Skill Gap Mendalam membuka rincian skill dan dokumen PDF pada satu hasil asesmen. Kedua laporan dibeli terpisah.',
     },
     {
-      q: 'Apakah pengguna Gapless Pro otomatis mendapat Laporan Gap Mendalam?',
-      a: 'Tidak. Kedua produk ini berdiri sendiri. User Gapless Pro tetap membeli Laporan Gap Mendalam seharga Rp9.900 per target karier yang ingin dianalisis secara mendalam dan diunduh dokumen PDF-nya.',
+      q: 'Apakah Gapless Pro otomatis membuka kedua laporan?',
+      a: 'Tidak. Kedua laporan sekali bayar memiliki akses tersendiri untuk setiap hasil asesmen.',
     },
     {
       q: 'Bagaimana jika masa langganan Gapless Pro saya berakhir?',
-      a: 'Akun kamu akan kembali ke fitur Free. Seluruh riwayat hasil asesmen dan Laporan Gap yang pernah kamu beli tetap tersimpan dan dapat diakses selamanya.',
+      a: 'Akun kamu akan kembali ke fitur Free. Riwayat hasil asesmen dan laporan sekali bayar yang sudah terverifikasi tetap dapat diakses.',
     },
     {
       q: 'Apakah bisa perpanjang langganan Gapless Pro sebelum masa aktif habis?',
@@ -307,7 +307,7 @@ export function PricingClient({ isLoggedIn, isPro: initialIsPro, periodEnd: init
         </div>
       </div>
 
-      {/* Section Terpisah: Laporan Gap Mendalam (Rp9.900) */}
+      {/* Laporan sekali bayar */}
       <div className="max-w-4xl mx-auto bg-white rounded-2xl p-8 border border-slate-200 shadow-xs relative overflow-hidden">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-2 max-w-xl">
@@ -316,13 +316,13 @@ export function PricingClient({ isLoggedIn, isPro: initialIsPro, periodEnd: init
               Produk Satuan A La Carte
             </div>
             <h3 className="text-xl font-bold text-slate-900">
-              Laporan Gap Mendalam — {PRODUCTS.gap_report.priceWithCurrency}
+              Dua laporan sekali bayar
             </h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Produk one-time per <em>career path</em> untuk membuka analisis narasi kesenjangan AI personal mendalam, evaluasi 8 soft skills &amp; blind spots, rekomendasi aksi 30/60/90 hari, dan dokumen laporan resmi PDF 11 halaman.
+              {PRODUCTS.interest_analysis.name} membuka rincian trait. {PRODUCTS.skill_gap_report.name} membuka rincian skill, perbandingan target industri, dan dokumen PDF. Setiap pembelian berlaku untuk satu hasil asesmen.
             </p>
             <p className="text-[11px] text-slate-500 italic">
-              *Dibeli terpisah dan berlaku selamanya untuk karier yang dipilih (user Gapless Pro maupun Free dapat membeli langsung dari halaman hasil asesmen).
+              Dibeli terpisah dari Gapless Pro. Pilih laporan dari halaman hasil asesmen untuk melihat checkout.
             </p>
           </div>
 
@@ -340,7 +340,7 @@ export function PricingClient({ isLoggedIn, isPro: initialIsPro, periodEnd: init
       <div className="max-w-2xl mx-auto">
         <div className="text-center mb-8">
           <h3 className="text-xl font-bold text-slate-900">Pertanyaan Umum (FAQ)</h3>
-          <p className="text-xs text-slate-500 mt-1">Penjelasan lengkap seputar paket Gapless Pro dan Laporan Gap.</p>
+          <p className="text-xs text-slate-500 mt-1">Penjelasan lengkap seputar Gapless Pro dan kedua laporan sekali bayar.</p>
         </div>
 
         <div className="space-y-3">

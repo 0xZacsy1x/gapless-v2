@@ -29,9 +29,10 @@ import { getDetailedSoftSkillAnalysis, SoftSkillDetailReport } from '@/data/sjtA
 interface Props {
   report: ComprehensiveReportData;
   assessmentId: string;
+  isPreviewMode?: boolean;
 }
 
-export function ReportDocumentClient({ report, assessmentId }: Props) {
+export function ReportDocumentClient({ report, assessmentId, isPreviewMode = false }: Props) {
   const [isPrinting, setIsPrinting] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
@@ -86,7 +87,10 @@ export function ReportDocumentClient({ report, assessmentId }: Props) {
   const handleDownloadPdf = async () => {
     try {
       setIsDownloadingPdf(true);
-      const res = await fetch(`/api/report/${assessmentId}/pdf`);
+      const pdfUrl = isPreviewMode
+        ? `/api/dev/checkout-preview/report/${assessmentId}/pdf`
+        : `/api/report/${assessmentId}/pdf`;
+      const res = await fetch(pdfUrl);
       if (!res.ok) throw new Error('Gagal mengunduh file PDF');
       const blob = await res.blob();
       const filename = `Gapless-Laporan-${(report.targetRole || 'Executive').replace(/[^a-zA-Z0-9_-]/g, '_')}-${report.reportNumber}.pdf`;
@@ -106,7 +110,7 @@ export function ReportDocumentClient({ report, assessmentId }: Props) {
         <img src="/Asset 1.png" alt="Gapless Logo" className="h-4.5 w-auto" />
         <span className="font-bold text-slate-800 tracking-wider">GAPLESS ADVISORY</span>
         <span className="text-slate-300">|</span>
-        <span>Laporan Analisis Kesiapan Karier</span>
+        <span>Laporan Skill Gap Mendalam</span>
       </div>
       <div className="flex items-center gap-3 text-slate-600 font-mono">
         <span>No: <strong>{report.reportNumber}</strong></span>
@@ -119,7 +123,9 @@ export function ReportDocumentClient({ report, assessmentId }: Props) {
   // Reusable Page Footer
   const PageFooter = ({ pageNum }: { pageNum: number }) => (
     <div className="mt-auto pt-3 border-t border-slate-200 flex items-center justify-between text-[9.5px] text-slate-400">
-      <span>Dokumen ini bersifat rahasia &amp; eksklusif untuk <strong>{report.userName}</strong></span>
+      {isPreviewMode
+        ? <span className="font-showcase-mono font-bold text-blue-deep">MODE SIMULASI — belum dibayar</span>
+        : <span>Dokumen ini bersifat rahasia &amp; eksklusif untuk <strong>{report.userName}</strong></span>}
       <span>Halaman {pageNum} dari {TOTAL_PAGES}</span>
     </div>
   );
@@ -137,10 +143,16 @@ export function ReportDocumentClient({ report, assessmentId }: Props) {
         </Link>
 
         <div className="flex items-center gap-2.5">
-          <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-medium">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Terverifikasi: {report.reportNumber}</span>
-          </div>
+          {isPreviewMode ? (
+            <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-tint border border-blue-tint-bd text-blue-deep text-[11px] font-showcase-mono font-semibold">
+              <span>MODE SIMULASI — belum dibayar</span>
+            </div>
+          ) : (
+            <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-medium">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Terverifikasi: {report.reportNumber}</span>
+            </div>
+          )}
 
           <button
             onClick={handleDownloadPdf}
@@ -171,6 +183,7 @@ export function ReportDocumentClient({ report, assessmentId }: Props) {
           <div className="absolute top-0 left-0 right-0 h-2 bg-[#0066FF]" />
 
           <div className="pt-8 text-center">
+            {isPreviewMode && <p className="mb-4 font-showcase-mono text-xs font-bold uppercase text-blue-deep">MODE SIMULASI — belum dibayar</p>}
             <div className="inline-flex items-center justify-center p-3 rounded-2xl bg-slate-50 border border-slate-200 mb-4">
               <img src="/Asset 1.png" alt="Gapless Logo" className="h-12 w-auto" />
             </div>
@@ -182,7 +195,7 @@ export function ReportDocumentClient({ report, assessmentId }: Props) {
           <div className="text-center my-auto py-10 space-y-6">
             <div className="space-y-2">
               <h1 className="font-serif text-3xl sm:text-4xl text-[#1a1a2e] font-bold tracking-tight leading-tight">
-                Laporan Analisis Kesiapan Karier
+                Laporan Skill Gap Mendalam
               </h1>
               <p className="text-sm sm:text-base text-slate-600 font-medium">
                 Penilaian Komprehensif Kompetensi Industri, Evaluasi Soft Skills &amp; Rencana Aksi Terarah

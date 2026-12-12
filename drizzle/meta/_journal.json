@@ -22,6 +22,27 @@
       "when": 1796985904258,
       "tag": "0002_sour_blonde_phantom",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797039267775,
+      "tag": "0003_early_shiva",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797056907750,
+      "tag": "0004_initial_survey",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797068152009,
+      "tag": "0005_lazy_abomination",
+      "breakpoints": true
     }
   ]
 }

@@ -32,6 +32,7 @@ interface SkillReadinessCardProps {
   totalModulesCount: number;
   assessmentId?: string;
   isPurchased?: boolean;
+  isPreviewMode?: boolean;
   onDownloadPdf?: () => void;
   onUnlockClick?: () => void;
 }
@@ -43,6 +44,7 @@ export function SkillReadinessCard({
   totalModulesCount,
   assessmentId,
   isPurchased = true,
+  isPreviewMode = false,
   onDownloadPdf,
   onUnlockClick,
 }: SkillReadinessCardProps) {
@@ -144,7 +146,10 @@ export function SkillReadinessCard({
 
     try {
       setIsDownloadingPdf(true);
-      const res = await fetch(`/api/report/${assessmentId}/pdf`);
+      const pdfUrl = isPreviewMode
+        ? `/api/dev/checkout-preview/report/${assessmentId}/pdf`
+        : `/api/report/${assessmentId}/pdf`;
+      const res = await fetch(pdfUrl);
       if (!res.ok) {
         throw new Error('Gagal mengunduh file PDF');
       }
@@ -153,7 +158,7 @@ export function SkillReadinessCard({
       downloadBlobFile(blob, filename);
     } catch (err) {
       console.error(err);
-      window.open(`/report/${assessmentId}`, '_blank');
+      window.open(isPreviewMode ? `/dev/report/${assessmentId}` : `/report/${assessmentId}`, '_blank');
     } finally {
       setIsDownloadingPdf(false);
     }
@@ -225,7 +230,13 @@ export function SkillReadinessCard({
                           ? 'bg-zinc-900 hover:bg-zinc-800 text-white border-zinc-900 shadow-2xs'
                           : 'bg-zinc-100 hover:bg-zinc-200/80 text-zinc-700 border-zinc-200'
                       }`}
-                      title={isPurchased ? 'Unduh Dokumen PDF 11 Halaman' : 'Laporan PDF Terkunci (Buka Akses)'}
+                      title={
+                        isPurchased
+                          ? isPreviewMode
+                            ? 'Unduh Pratinjau PDF Simulasi (belum dibayar)'
+                            : 'Unduh Dokumen PDF 11 Halaman'
+                          : 'Laporan PDF Terkunci (Buka Akses)'
+                      }
                     >
                       {isDownloadingPdf ? (
                         <>
@@ -235,7 +246,7 @@ export function SkillReadinessCard({
                       ) : isPurchased ? (
                         <>
                           <Download className="w-3.5 h-3.5 text-zinc-300" />
-                          <span>Unduh PDF</span>
+                          <span>{isPreviewMode ? 'Unduh PDF Simulasi' : 'Unduh PDF'}</span>
                         </>
                       ) : (
                         <>

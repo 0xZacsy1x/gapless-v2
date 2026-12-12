@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --import tsx --test src/lib/dev-preview-grants.test.ts src/lib/initial-survey.test.ts src/lib/result-feedback.test.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.14",

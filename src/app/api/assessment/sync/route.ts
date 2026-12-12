@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { transactionDb } from '@/db/transaction';
-import { assessmentResults, roadmapProgress } from '@/db/schema';
-import { eq, and } from 'drizzle-orm';
+import { assessmentResults, roadmapProgress, initialSurveyResponses } from '@/db/schema';
+import { eq, and, isNull } from 'drizzle-orm';
 import { computeTraitScores, getDominantTrait, CAREER_PROFILES, ASSESSMENT_QUESTIONS } from '@/data/gaplessData';
 import { z } from 'zod';
 import { getOrCreateAnonymousSessionId } from '@/lib/anonymous-session';
 import { allowAnonymousAssessment, getAssessmentClientIp } from '@/lib/assessment-rate-limit';
+import { hasReportEntitlement } from '@/lib/payment_service';
 
 const TraitSchema = z.enum(['The Thinker', 'The Creator', 'The Connector', 'The Builder']);
 const RequestSchema = z.object({
@@ -17,6 +18,7 @@ const RequestSchema = z.object({
   skillRatings: z.record(z.string(), z.number().int().min(0).max(3)).nullable().optional(),
   quizType: z.enum(['belum_tahu_minat', 'sudah_tahu_minat']).optional(),
   dominantTrait: TraitSchema.nullable().optional(),
+  surveyResponseId: z.uuid().nullish(),
 }).strict().superRefine((input, context) => {
   if ((input.quizType || 'belum_tahu_minat') !== 'belum_tahu_minat') return;
   for (const question of ASSESSMENT_QUESTIONS) {
@@ -32,6 +34,7 @@ const RequestSchema = z.object({
 });
 
 class MissingResultError extends Error {}
+class FrozenPaidResultError extends Error {}
 
 export async function POST(req: Request) {
   try {
@@ -44,7 +47,7 @@ export async function POST(req: Request) {
     const session = await auth();
     const userId = session?.user?.id || null;
     const anonymousSessionId = userId ? null : await getOrCreateAnonymousSessionId();
-    const { assessmentId, rawAnswers, selectedCareer, skillRatings } = validationResult.data;
+    const { assessmentId, rawAnswers, selectedCareer, skillRatings, surveyResponseId } = validationResult.data;
     const quizType = validationResult.data.quizType || 'belum_tahu_minat';
     let finalDominantTrait = validationResult.data.dominantTrait;
 
@@ -88,6 +91,19 @@ export async function POST(req: Request) {
           where: and(eq(assessmentResults.id, assessmentId), ownerWhere),
         });
         if (!existing) throw new MissingResultError();
+        if (userId) {
+          const [interestPaid, gapPaid] = await Promise.all([
+            hasReportEntitlement(userId, assessmentId, 'interest_analysis'),
+            hasReportEntitlement(userId, assessmentId, 'skill_gap_report'),
+          ]);
+          if (interestPaid && quizType === 'belum_tahu_minat' && JSON.stringify(rawAnswers) !== JSON.stringify(existing.rawAnswers)) {
+            throw new FrozenPaidResultError();
+          }
+          if (gapPaid && ((skillRatings && JSON.stringify(skillRatings) !== JSON.stringify(existing.skillRatings)) || (selectedCareer && selectedCareer !== existing.selectedCareer))) {
+            throw new FrozenPaidResultError();
+          }
+        }
+        const continuingInterest = existing.quizType === 'belum_tahu_minat' && quizType === 'sudah_tahu_minat';
 
         let updatedTraitScores = existing.traitScores as Record<string, number> | undefined;
         if (!updatedTraitScores || quizType === 'belum_tahu_minat') {
@@ -100,9 +116,9 @@ export async function POST(req: Request) {
         }
 
         [saved] = await tx.update(assessmentResults).set({
-          rawAnswers,
+          rawAnswers: continuingInterest ? existing.rawAnswers : rawAnswers,
           traitScores: updatedTraitScores,
-          dominantTrait: finalDominantTrait || existing.dominantTrait || 'The Thinker',
+          dominantTrait: continuingInterest ? existing.dominantTrait : (finalDominantTrait || existing.dominantTrait || 'The Thinker'),
           selectedCareer: selectedCareer || existing.selectedCareer || null,
           careerSlug: careerSlug || existing.careerSlug || null,
           skillRatings: skillRatings || existing.skillRatings || null,
@@ -138,6 +154,22 @@ export async function POST(req: Request) {
           moduleStatuses: {},
         }).onConflictDoNothing();
       }
+
+      if (saved && surveyResponseId) {
+        const surveyOwnerWhere = userId
+          ? eq(initialSurveyResponses.userId, userId)
+          : eq(initialSurveyResponses.anonymousSessionId, anonymousSessionId!);
+        await tx.update(initialSurveyResponses)
+          .set({ assessmentResultId: saved.id })
+          .where(and(
+            eq(initialSurveyResponses.id, surveyResponseId),
+            surveyOwnerWhere,
+            eq(initialSurveyResponses.quizType, quizType),
+            eq(initialSurveyResponses.status, 'completed'),
+            isNull(initialSurveyResponses.assessmentResultId)
+          ));
+      }
+
       return saved;
     });
 
@@ -145,6 +177,9 @@ export async function POST(req: Request) {
   } catch (error) {
     if (error instanceof MissingResultError) {
       return NextResponse.json({ error: 'Assessment not found' }, { status: 404 });
+    }
+    if (error instanceof FrozenPaidResultError) {
+      return NextResponse.json({ error: 'Hasil dengan laporan terverifikasi tidak dapat diubah. Mulai asesmen baru.' }, { status: 409 });
     }
     console.error('Failed to sync assessment result:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

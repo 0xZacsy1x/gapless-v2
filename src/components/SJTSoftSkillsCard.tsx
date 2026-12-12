@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import {
   Brain,
   CheckCircle2,
@@ -21,17 +22,20 @@ import { getDetailedSoftSkillAnalysis, SoftSkillDetailReport } from '@/data/sjtA
 interface SJTSoftSkillsCardProps {
   skillRatings: Record<string, number>;
   isPurchased?: boolean;
+  isPreviewMode?: boolean;
   assessmentId?: string;
   careerTitle?: string;
   onUnlockClick?: () => void;
+  feedback?: ReactNode;
 }
 
 export function SJTSoftSkillsCard({
   skillRatings,
   isPurchased = false,
-  assessmentId,
+  isPreviewMode = false,
   careerTitle = 'Target Karier',
   onUnlockClick,
+  feedback,
 }: SJTSoftSkillsCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'in_depth'>('overview');
@@ -105,19 +109,19 @@ export function SJTSoftSkillsCard({
   return (
     <div className="w-full bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden mb-8 transition-all">
       {/* Top Banner with Tier Indicator */}
-      <div className="bg-slate-900 border-b border-slate-800 px-6 py-3.5 text-white flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-blue-tint border-b border-blue-tint-bd px-6 py-3.5 text-ink flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs md:text-sm font-semibold">
-          <Brain className="w-4 h-4 text-slate-300" />
+          <Brain className="w-4 h-4 text-brand-primary" />
           <span>Hasil Evaluasi 8 Dimensi Soft Skill (SJT 40 Skenario)</span>
         </div>
         <div className="flex items-center gap-2">
           {isPurchased ? (
-            <span className="text-[11px] font-bold bg-emerald-500/25 text-emerald-100 border border-emerald-300/40 px-3 py-0.5 rounded-full flex items-center gap-1 shadow-2xs">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
-              <span>Tergabung di Laporan Lengkap 11 Hal</span>
+            <span className={`text-[11px] font-bold px-3 py-0.5 rounded flex items-center gap-1 border ${isPreviewMode ? 'border-blue-tint-bd bg-surface-panel text-blue-deep font-showcase-mono' : 'bg-surface-panel text-ink border-border-hair'}`}>
+              <ShieldCheck className="w-3.5 h-3.5 text-brand-primary" />
+              <span>{isPreviewMode ? 'MODE SIMULASI — belum dibayar' : 'Tergabung di Laporan Lengkap 11 Hal'}</span>
             </span>
           ) : (
-            <span className="text-[11px] font-medium bg-white/20 text-white px-2.5 py-0.5 rounded-full border border-white/30 flex items-center gap-1">
+            <span className="text-[11px] font-medium bg-surface-panel text-ink px-2.5 py-0.5 rounded border border-border-hair flex items-center gap-1">
               <span>Ringkasan Gratis</span>
             </span>
           )}
@@ -220,6 +224,8 @@ export function SJTSoftSkillsCard({
             )}
           </div>
         </div>
+
+        {feedback && <div className="mb-6">{feedback}</div>}
 
         {/* Navigation Tabs (Available when expanded) */}
         {isExpanded && isPurchased && (
@@ -474,17 +480,17 @@ export function SJTSoftSkillsCard({
 
         {/* ── CALLOUT KUNCI UNTUK FREE USERS ── */}
         {!isPurchased && (
-          <div className="p-5 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 text-white relative overflow-hidden shadow-md">
+          <div className="p-5 sm:p-6 rounded-2xl bg-blue-tint border border-blue-tint-bd text-ink relative overflow-hidden">
             <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
               <div className="space-y-1.5 max-w-xl">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/10 text-amber-300 border border-white/15 text-[11px] font-mono font-bold">
-                  <Lock className="w-3 h-3 text-amber-400" />
-                  <span>Manfaat Eksklusif Laporan Berbayar (Rp9.900)</span>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-panel text-ink border border-border-hair text-[11px] font-mono font-bold">
+                  <Lock className="w-3 h-3 text-brand-primary" />
+                  <span>Laporan Skill Gap Mendalam</span>
                 </div>
-                <h4 className="text-base sm:text-lg font-bold text-white tracking-tight">
+                <h4 className="text-base sm:text-lg font-bold text-ink tracking-tight">
                   Buka Detail Evaluasi Soft Skill &amp; Panduan Wawancara Kerja
                 </h4>
-                <p className="text-xs text-slate-300 leading-relaxed">
+                <p className="text-xs text-ink-body leading-relaxed">
                   Tingkatkan peluang lolos seleksi dengan analisis mendalam respon alami di tempat kerja, deteksi blind spots, latihan intervensi mingguan, dan contekan jawaban interview STAR Method untuk peran <strong>{careerTitle}</strong>.
                 </p>
               </div>
@@ -494,19 +500,19 @@ export function SJTSoftSkillsCard({
                   <button
                     type="button"
                     onClick={onUnlockClick}
-                    className="btn-press w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#0066FF] hover:bg-[#0052cc] text-white font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    className="btn-press min-h-11 w-full sm:w-auto px-5 py-2.5 rounded-xl bg-brand-primary hover:bg-brand-secondary text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <FileText className="w-4 h-4 text-white" />
-                    <span>Buka di Laporan Resmi (Rp9.900)</span>
+                    <span>Lihat Laporan Skill Gap Mendalam</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 ) : (
                   <a
                     href="#laporan-eksekutif-section"
-                    className="btn-press w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#0066FF] hover:bg-[#0052cc] text-white font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    className="btn-press min-h-11 w-full sm:w-auto px-5 py-2.5 rounded-xl bg-brand-primary hover:bg-brand-secondary text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <FileText className="w-4 h-4 text-white" />
-                    <span>Buka di Laporan Resmi (Rp9.900)</span>
+                    <span>Lihat Laporan Skill Gap Mendalam</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </a>
                 )}

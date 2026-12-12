@@ -46,7 +46,7 @@ Keduanya berlanjut ke **studi kasus** (mengukur kesiapan praktis per role) dan *
 | 🎯 **Misi Soft Skill** | Latihan terstruktur per kompetensi, dengan feedback setelah pengerjaan |
 | 📌 **Rekomendasi Kegiatan** | Organisasi, lomba, dan volunteer yang relevan dengan gap skill pengguna |
 | 🪪 **Skill Passport** | Profil ringkas berisi skor, bukti pencapaian (sertifikat), dan tren perkembangan |
-| 💳 **Model Berjenjang** | Akses gratis untuk fitur dasar, **Gapless Pro** (langganan) dan **Laporan Gap Mendalam** (sekali bayar per karier) untuk analisis lebih lanjut |
+| 💳 **Model Berjenjang** | Akses gratis untuk fitur dasar, **Gapless Pro** (langganan), **Analisis Lengkap Hasil Asesmen Minat** (sekali bayar per hasil), dan **Laporan Skill Gap Mendalam** (sekali bayar per hasil) |
 
 ## Tech Stack
 
@@ -69,13 +69,11 @@ cd gapless-v2
 # 2. Install dependencies
 npm install
 
-# 3. Siapkan environment variables
-cp .env.example .env
+# 3. Siapkan environment variables di .env.local
 # isi nilai sesuai bagian Environment Variables di bawah
 
 # 4. Jalankan migrasi database
-npm run db:migrate
-# atau: npx drizzle-kit migrate
+pnpm exec drizzle-kit migrate
 
 # 5. Jalankan development server
 npm run dev
@@ -85,7 +83,7 @@ Buka [http://localhost:3000](http://localhost:3000) di browser.
 
 ## Environment Variables
 
-Buat file `.env` di root project berisi variabel berikut (nilai asli tidak disertakan di repo ini):
+Buat file `.env.local` di root project berisi variabel berikut (nilai asli tidak disertakan di repo ini):
 
 ```bash
 # Database
@@ -102,7 +100,10 @@ DEEPSEEK_API_KEY=
 GEMINI_API_KEY=
 
 # Lainnya (storage, payment, dsb — sesuaikan dengan yang dipakai)
+DEV_CHECKOUT_PREVIEW=false
 ```
+
+Untuk melihat alur laporan setelah simulasi checkout di lokal, set `DEV_CHECKOUT_PREVIEW=true` di `.env.local` dan jalankan server dalam mode development. Pratinjau memerlukan login dan `AUTH_SECRET` (atau `NEXTAUTH_SECRET`), berlaku sementara untuk satu hasil asesmen dan satu produk, serta tidak membuat pembelian atau membuka laporan secara permanen. Flag ini selalu nonaktif saat `NODE_ENV=production`.
 
 > ⚠️ Jangan pernah commit file `.env` yang berisi nilai asli ke repository.
 

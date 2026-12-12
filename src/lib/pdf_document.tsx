@@ -137,9 +137,10 @@ const styles = StyleSheet.create({
 
 interface PdfDocumentProps {
   report: ComprehensiveReportData;
+  isPreviewMode?: boolean;
 }
 
-export function PdfDocument({ report }: PdfDocumentProps) {
+export function PdfDocument({ report, isPreviewMode = false }: PdfDocumentProps) {
   const TOTAL_PAGES = 11;
 
   // Fallback defensif untuk actionPlan & list
@@ -182,7 +183,7 @@ export function PdfDocument({ report }: PdfDocumentProps) {
 
   const Header = () => (
     <View style={styles.headerRow}>
-      <Text style={styles.headerOrg}>GAPLESS ADVISORY • LAPORAN KESIAPAN KARIER</Text>
+      <Text style={styles.headerOrg}>{isPreviewMode ? 'GAPLESS ADVISORY • MODE SIMULASI — belum dibayar' : 'GAPLESS ADVISORY • LAPORAN KESIAPAN KARIER'}</Text>
       <Text style={styles.headerMeta}>{report.reportNumber} • {report.generatedAt}</Text>
     </View>
   );
@@ -200,6 +201,7 @@ export function PdfDocument({ report }: PdfDocumentProps) {
       {/* ── HALAMAN 1: COVER ── */}
       <Page size="A4" style={[styles.page, { paddingVertical: 60, paddingHorizontal: 50 }]}>
         <View style={{ alignItems: 'center', marginTop: 30 }}>
+          {isPreviewMode && <Text style={{ fontSize: 9, fontFamily: 'Helvetica-Bold', color: colors.secondary, marginBottom: 12 }}>MODE SIMULASI — belum dibayar</Text>}
           <Text style={{ fontSize: 13, fontFamily: 'Helvetica-Bold', color: colors.secondary, letterSpacing: 2, marginBottom: 4 }}>
             GAPLESS ADVISORY
           </Text>
@@ -210,7 +212,7 @@ export function PdfDocument({ report }: PdfDocumentProps) {
 
         <View style={{ alignItems: 'center', marginVertical: 'auto', paddingHorizontal: 20 }}>
           <Text style={{ fontSize: 24, fontFamily: 'Times-Bold', color: colors.primary, textAlign: 'center', marginBottom: 6 }}>
-            Laporan Analisis Kesiapan Karier
+            Laporan Skill Gap Mendalam
           </Text>
           <Text style={{ fontSize: 11, color: colors.textMuted, textAlign: 'center', marginBottom: 20 }}>
             Penilaian Komprehensif Kompetensi Industri, Evaluasi Soft Skills &amp; Rencana Aksi Terarah
